@@ -133,11 +133,10 @@ class QuestionProvider with ChangeNotifier {
     final String basePath = directory.path;
 
     _dueQuestions = rawQuestions.map((q) {
-      String renderPath = q.imagePath;
-      if (!renderPath.contains('/') && !renderPath.contains('\\')) {
-        renderPath = '$basePath/$renderPath';
-      }
-      return q.copyWith(imagePath: renderPath);
+      // Eski kayıtlarda mutlak yol kalmış olabilir; iOS konteyner yolu değişse de görsel bulunsun diye
+      // her zaman dosya ismini güncel dizine bağlıyoruz
+      final String fileName = q.imagePath.split('/').last.split('\\').last;
+      return q.copyWith(imagePath: '$basePath/$fileName');
     }).toList();
     
     _isLoading = false;
@@ -153,11 +152,10 @@ class QuestionProvider with ChangeNotifier {
     final String basePath = directory.path;
 
     _allQuestions = rawQuestions.map((q) {
-      String renderPath = q.imagePath;
-      if (!renderPath.contains('/') && !renderPath.contains('\\')) {
-        renderPath = '$basePath/$renderPath';
-      }
-      return q.copyWith(imagePath: renderPath);
+      // Eski kayıtlarda mutlak yol kalmış olabilir; iOS konteyner yolu değişse de görsel bulunsun diye
+      // her zaman dosya ismini güncel dizine bağlıyoruz
+      final String fileName = q.imagePath.split('/').last.split('\\').last;
+      return q.copyWith(imagePath: '$basePath/$fileName');
     }).toList();
     
     _isLoading = false;

@@ -120,9 +120,16 @@ class DatabaseHelper {
     }
   }
 
+  // DB'ye her zaman sadece dosya ismi (göreli yol) yazılır; RAM'deki mutlak yol diske sızmaz
+  Map<String, dynamic> _toDbMap(Question question) {
+    final map = question.toMap();
+    map['imagePath'] = question.imagePath.split('/').last.split('\\').last;
+    return map;
+  }
+
   Future<int> insertQuestion(Question question) async {
     final db = await instance.database;
-    return await db.insert('questions', question.toMap());
+    return await db.insert('questions', _toDbMap(question));
   }
   
   Future<List<Question>> getDueQuestions() async {
@@ -162,7 +169,7 @@ class DatabaseHelper {
     final db = await instance.database;
     return await db.update(
       'questions',
-      question.toMap(),
+      _toDbMap(question),
       where: 'id = ?',
       whereArgs: [question.id],
     );
@@ -203,7 +210,7 @@ class DatabaseHelper {
       for (final q in questions) {
         batch.update(
           'questions',
-          q.toMap(),
+          _toDbMap(q),
           where: 'id = ?',
           whereArgs: [q.id],
         );
