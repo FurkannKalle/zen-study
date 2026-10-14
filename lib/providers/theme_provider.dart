@@ -8,10 +8,11 @@ class ThemeProvider extends ChangeNotifier {
   bool get isDarkMode => _isDarkMode;
 
   ThemeProvider() {
-    _loadFromPrefs();
+    reload();
   }
 
-  void _loadFromPrefs() async {
+  /// Tercihi SharedPreferences'tan okur (açılışta ve yedekten geri yükleme sonrası)
+  Future<void> reload() async {
     final prefs = await SharedPreferences.getInstance();
     _isDarkMode = prefs.getBool(_themePrefKey) ?? false;
     notifyListeners();

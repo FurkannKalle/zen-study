@@ -7,23 +7,41 @@ import '../../models/question_model.dart';
 import '../../data/local/database_helper.dart';
 import '../../services/notification_service.dart';
 import '../../services/garbage_collector_service.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class QuestionProvider with ChangeNotifier {
   List<Question> _dueQuestions = [];
   List<Question> _allQuestions = [];
-  bool _isLoading = false;
+  // Aynı anda birden fazla yükleme olabilir (açılışta due + all); biri bitince spinner erken kapanmasın
+  int _activeLoads = 0;
 
-  List<Question> get dueQuestions {
-    if (_selectedExam == null) return _dueQuestions;
-    return _dueQuestions.where((q) => q.exam == _selectedExam || q.exam == 'Genel').toList();
+  // Getter sonuçları önbellekte tutulur; her build'de listeler baştan filtrelenmez.
+  // Listeleri/filtreleri değiştiren her yol notifyListeners() çağırdığı için önbellek orada sıfırlanır.
+  List<Question>? _dueCache;
+  List<Question>? _allCache;
+  List<Question>? _filteredCache;
+  List<String>? _filterSubjectsCache;
+  List<String>? _uniqueCategoriesCache;
+
+  @override
+  void notifyListeners() {
+    _dueCache = null;
+    _allCache = null;
+    _filteredCache = null;
+    _filterSubjectsCache = null;
+    _uniqueCategoriesCache = null;
+    super.notifyListeners();
   }
 
-  List<Question> get allQuestions {
-    if (_selectedExam == null) return _allQuestions;
-    return _allQuestions.where((q) => q.exam == _selectedExam || q.exam == 'Genel').toList();
-  }
+  bool _matchesExam(Question q) => _selectedExam == null || q.exam == _selectedExam || q.exam == 'Genel';
 
-  bool get isLoading => _isLoading;
+  List<Question> get dueQuestions =>
+      _dueCache ??= List.unmodifiable(_dueQuestions.where(_matchesExam));
+
+  List<Question> get allQuestions =>
+      _allCache ??= List.unmodifiable(_allQuestions.where(_matchesExam));
+
+  bool get isLoading => _activeLoads > 0;
 
   // Onboarding / Sınav Seçimi
   String? _selectedExam;
@@ -40,7 +58,8 @@ class QuestionProvider with ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _selectedExam = prefs.getString('selectedExam');
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       debugPrint("Sınav tercihi okuma hatası: $e");
     } finally {
       notifyListeners();
@@ -55,7 +74,8 @@ class QuestionProvider with ChangeNotifier {
       _selectedSubject = 'Tümü'; // Yeni sınava geçince filtre sıfırlansın
       await loadDueQuestions();
       await loadAllQuestions();
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       debugPrint("Sınav tercihi kaydetme hatası: $e");
     } finally {
       notifyListeners();
@@ -80,26 +100,14 @@ class QuestionProvider with ChangeNotifier {
 
   // Menü için Ders Listesi
   List<String> get filterSubjects {
-    final Set<String> subjects = {'Tümü'};
-    for (var q in allQuestions) {
-      subjects.add(q.subject);
-    }
-    return subjects.toList();
+    return _filterSubjectsCache ??= List.unmodifiable({'Tümü', ...allQuestions.map((q) => q.subject)});
   }
 
   // Seçili derse ve kategoriye göre filtrelenmiş veriler
   List<Question> get filteredQuestions {
-    List<Question> result = allQuestions;
-    
-    if (_selectedSubject != 'Tümü') {
-      result = result.where((q) => q.subject == _selectedSubject).toList();
-    }
-    
-    if (_selectedCategory != 'Tümü') {
-      result = result.where((q) => q.category == _selectedCategory).toList();
-    }
-    
-    return result;
+    return _filteredCache ??= List.unmodifiable(allQuestions.where((q) =>
+        (_selectedSubject == 'Tümü' || q.subject == _selectedSubject) &&
+        (_selectedCategory == 'Tümü' || q.category == _selectedCategory)));
   }
 
   // Belirli bir ders için daha önce girilen benzersiz (unique) konular
@@ -115,52 +123,55 @@ class QuestionProvider with ChangeNotifier {
 
   // Seçili sınav için (veya genel) benzersiz kategorileri döndürür
   List<String> get uniqueCategories {
+    if (_uniqueCategoriesCache != null) return _uniqueCategoriesCache!;
     final Set<String> categories = {};
     for (var q in allQuestions) {
       if (q.category != null && q.category!.trim().isNotEmpty) {
         categories.add(q.category!.trim());
       }
     }
-    return categories.toList()..sort();
+    return _uniqueCategoriesCache = List.unmodifiable(categories.toList()..sort());
+  }
+
+  // DB satırlarındaki dosya ismini güncel belge dizinine bağlar
+  List<Question> _withAbsolutePaths(List<Question> rawQuestions, String basePath) {
+    return rawQuestions.map((q) {
+      // Eski kayıtlarda mutlak yol kalmış olabilir; iOS konteyner yolu değişse de görsel bulunsun diye
+      // her zaman dosya ismini güncel dizine bağlıyoruz
+      final String fileName = q.imagePath.split('/').last.split('\\').last;
+      return q.copyWith(imagePath: '$basePath/$fileName');
+    }).toList();
   }
 
   Future<void> loadDueQuestions() async {
-    _isLoading = true;
+    _activeLoads++;
     notifyListeners();
 
-    List<Question> rawQuestions = await DatabaseHelper.instance.getDueQuestions();
-    final directory = await getApplicationDocumentsDirectory();
-    final String basePath = directory.path;
-
-    _dueQuestions = rawQuestions.map((q) {
-      // Eski kayıtlarda mutlak yol kalmış olabilir; iOS konteyner yolu değişse de görsel bulunsun diye
-      // her zaman dosya ismini güncel dizine bağlıyoruz
-      final String fileName = q.imagePath.split('/').last.split('\\').last;
-      return q.copyWith(imagePath: '$basePath/$fileName');
-    }).toList();
-    
-    _isLoading = false;
-    notifyListeners();
+    try {
+      final rawQuestions = await DatabaseHelper.instance.getDueQuestions();
+      final directory = await getApplicationDocumentsDirectory();
+      _dueQuestions = _withAbsolutePaths(rawQuestions, directory.path);
+    } finally {
+      // DB hatasında da spinner sonsuza kadar dönmesin
+      _activeLoads--;
+      notifyListeners();
+    }
   }
 
   Future<void> loadAllQuestions() async {
-    _isLoading = true;
+    _activeLoads++;
     notifyListeners();
 
-    List<Question> rawQuestions = await DatabaseHelper.instance.getAllQuestions();
-    final directory = await getApplicationDocumentsDirectory();
-    final String basePath = directory.path;
+    try {
+      final rawQuestions = await DatabaseHelper.instance.getAllQuestions();
+      final directory = await getApplicationDocumentsDirectory();
+      _allQuestions = _withAbsolutePaths(rawQuestions, directory.path);
+    } finally {
+      // DB hatasında da spinner sonsuza kadar dönmesin
+      _activeLoads--;
+      notifyListeners();
+    }
 
-    _allQuestions = rawQuestions.map((q) {
-      // Eski kayıtlarda mutlak yol kalmış olabilir; iOS konteyner yolu değişse de görsel bulunsun diye
-      // her zaman dosya ismini güncel dizine bağlıyoruz
-      final String fileName = q.imagePath.split('/').last.split('\\').last;
-      return q.copyWith(imagePath: '$basePath/$fileName');
-    }).toList();
-    
-    _isLoading = false;
-    notifyListeners();
-    
     // Veritabanı okunduğunda/değiştiğinde bildirim saatlerini yeni tabloya göre kur.
     final time = await NotificationService.instance.getNotificationTime();
     NotificationService.instance.scheduleDailyNotification(time.hour, time.minute);
@@ -279,7 +290,8 @@ class QuestionProvider with ChangeNotifier {
       if (await file.exists()) {
         await file.delete();
       }
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       debugPrint("Fiziksel dosya silinirken uyarı alındı: $e");
     }
 
@@ -290,55 +302,5 @@ class QuestionProvider with ChangeNotifier {
 
     final time = await NotificationService.instance.getNotificationTime();
     NotificationService.instance.scheduleDailyNotification(time.hour, time.minute);
-  }
-
-  // --- OLUŞTURULAN TOPLU (BATCH) I/O İŞLEYİCİLER (Listeler sadece 1 kez rebuild edilir) ---
-  
-  /// Binlerce dosyayı bile UI'ı dondurmadan (Janksiz) diski yormadan tamamen siler
-  Future<void> hardDeleteQuestionsBatch(List<Question> questionsToDelete) async {
-    if (questionsToDelete.isEmpty) return;
-
-    // 1. Veritabanından (SQLite) Toplu Sil (DB.Batch)
-    final List<int> idsToDelete = questionsToDelete.map((q) => q.id!).toList();
-    await DatabaseHelper.instance.deleteQuestionsBatch(idsToDelete);
-
-    // 2. RAM Düzeltmesi (Provider listelerini temizle) - BURADA DÖNGÜDE notifyListeners YASAK!
-    for (final q in questionsToDelete) {
-      _allQuestions.removeWhere((item) => item.id == q.id);
-      _dueQuestions.removeWhere((item) => item.id == q.id);
-      
-      // Fiziksel medyayı (Resimleri) sessizce arka planda siliver
-      try {
-        final file = File(q.imagePath);
-        if (await file.exists()) {
-          await file.delete();
-        }
-      } catch (_) {}
-    }
-
-    // 3. Ekrana BİR KERE güncelleme gönderilir (Frame-drop koruması)
-    notifyListeners();
-  }
-
-  /// Çoklu işlemleri arka arkaya veritabanına sokmadan (Bulk execution) temizler
-  Future<void> updateQuestionsBatch(List<Question> updatedQuestions) async {
-    if (updatedQuestions.isEmpty) return;
-
-    // 1. Veritabanında (SQLite) topluca güncelle
-    await DatabaseHelper.instance.updateQuestionsBatch(updatedQuestions);
-
-    // 2. RAM Listelerinde Düzelt
-    for (final q in updatedQuestions) {
-      final allIndex = _allQuestions.indexWhere((item) => item.id == q.id);
-      if (allIndex != -1) _allQuestions[allIndex] = q;
-
-      final dueIndex = _dueQuestions.indexWhere((item) => item.id == q.id);
-      if (dueIndex != -1) {
-        _dueQuestions[dueIndex] = q;
-      }
-    }
-
-    // 3. Tüm süreç tamamlanınca YALNIZCA BİR KERE state tetiklenir
-    notifyListeners();
   }
 }

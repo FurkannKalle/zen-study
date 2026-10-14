@@ -1,10 +1,20 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../../models/question_model.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+
+  /// Şema sürümü; yedek dosyasının manifest'ine de yazılır
+  static const int schemaVersion = 7;
+
+  /// questions tablosunun kolonları (yedekten gelen bilinmeyen alanlar bunlarla süzülür)
+  static const List<String> questionColumns = [
+    'id', 'imagePath', 'subject', 'topic', 'exam', 'note', 'category',
+    'nextReviewDate', 'isLearned', 'createdAt', 'interval', 'easeFactor', 'reviewCount',
+  ];
 
   DatabaseHelper._init();
 
@@ -20,7 +30,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 7,
+      version: schemaVersion,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -57,28 +67,32 @@ class DatabaseHelper {
     if (oldVersion < 2) {
       try {
         await db.execute("ALTER TABLE questions ADD COLUMN exam TEXT DEFAULT 'Genel'");
-      } catch (e) {
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
         // Kolon zaten eklenmişse hata yoksayılır
       }
     }
     if (oldVersion < 3) {
       try {
         await db.execute("ALTER TABLE questions ADD COLUMN note TEXT");
-      } catch (e) {
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
         // Kolon zaten eklenmişse hata yoksayılır
       }
     }
     if (oldVersion < 4) {
       try {
         await db.execute("ALTER TABLE questions ADD COLUMN category TEXT");
-      } catch (e) {
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
         // Kolon zaten eklenmişse hata yoksayılır
       }
     }
     if (oldVersion < 5) {
       try {
         await db.execute("ALTER TABLE questions ADD COLUMN createdAt TEXT");
-      } catch (e) {
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
         // Kolon zaten eklenmişse hata yoksayılır
       }
     }
@@ -91,7 +105,8 @@ class DatabaseHelper {
         batch.execute('CREATE INDEX IF NOT EXISTS idx_created_at ON questions (createdAt)');
         batch.execute('CREATE INDEX IF NOT EXISTS idx_due_questions ON questions (nextReviewDate, isLearned)');
         await batch.commit();
-      } catch (e) {
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
         // İndeksler oluşturulamazsa tablo silinmesin diye fail-safe
       }
     }
@@ -114,7 +129,8 @@ class DatabaseHelper {
           }
         }
         await batch.commit(noResult: true);
-      } catch (e) {
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
         // fail-safe
       }
     }
@@ -130,6 +146,33 @@ class DatabaseHelper {
   Future<int> insertQuestion(Question question) async {
     final db = await instance.database;
     return await db.insert('questions', _toDbMap(question));
+  }
+
+  // --- YEDEKLEME ---
+
+  /// Yedeğe yazılmak üzere tüm satırları DB'deki haliyle döner (imagePath = dosya ismi)
+  Future<List<Map<String, dynamic>>> getAllQuestionRows() async {
+    final db = await instance.database;
+    return await db.query('questions', orderBy: 'id ASC');
+  }
+
+  /// Yedekten geri yükleme: tüm sorular tek transaction içinde değiştirilir.
+  /// Herhangi bir satır eklenemezse işlem geri alınır ve mevcut veri korunur.
+  Future<void> replaceAllQuestions(List<Map<String, dynamic>> rows) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('questions');
+      final batch = txn.batch();
+      for (final row in rows) {
+        final clean = <String, dynamic>{
+          for (final column in questionColumns)
+            if (row.containsKey(column)) column: row[column],
+        };
+        clean['imagePath'] = (clean['imagePath'] as String).split('/').last.split('\\').last;
+        batch.insert('questions', clean);
+      }
+      await batch.commit(noResult: true);
+    });
   }
   
   Future<List<Question>> getDueQuestions() async {
@@ -182,43 +225,6 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [id],
     );
-  }
-
-  // --- TOPLU (BATCH) I/O İŞLEMLERİ (Performans İyileştirmesi) ---
-
-  Future<void> deleteQuestionsBatch(List<int> ids) async {
-    final db = await instance.database;
-    try {
-      final batch = db.batch();
-      for (final id in ids) {
-        batch.delete(
-          'questions',
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-      }
-      await batch.commit(noResult: true); // noResult: true, dönüş ID'lerini umursamadığı için hızı 10x artırır
-    } catch (e) {
-      // Hata durumunda batch işlemi çöpe gider
-    }
-  }
-
-  Future<void> updateQuestionsBatch(List<Question> questions) async {
-    final db = await instance.database;
-    try {
-      final batch = db.batch();
-      for (final q in questions) {
-        batch.update(
-          'questions',
-          _toDbMap(q),
-          where: 'id = ?',
-          whereArgs: [q.id],
-        );
-      }
-      await batch.commit(noResult: true);
-    } catch (e) {
-      // Sessiz başarısızlık
-    }
   }
 
   Future close() async {

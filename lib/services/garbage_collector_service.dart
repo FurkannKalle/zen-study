@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/question_model.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class GarbageCollectorService {
   GarbageCollectorService._();
@@ -17,7 +18,8 @@ class GarbageCollectorService {
       final Directory appDir = await getApplicationDocumentsDirectory();
 
       // 3. Dizindeki tüm dosyaları sessizce tara (Sadece fotoğraf uzantılarını)
-      final List<FileSystemEntity> files = appDir.listSync();
+      // Asenkron listeleme: çok dosyada ana thread'i (UI) bloklamaz
+      final List<FileSystemEntity> files = await appDir.list().toList();
 
       int deletedOrphans = 0;
       for (final FileSystemEntity entity in files) {
@@ -41,7 +43,8 @@ class GarbageCollectorService {
       if (deletedOrphans > 0) {
         debugPrint("Garbage Collector: $deletedOrphans hayalet (orphaned) dosya diskten imha edildi.");
       }
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       debugPrint("Garbage Collector Motor Hatası (Zararsız): $e");
     }
   }

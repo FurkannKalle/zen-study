@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 flutter pub get
 flutter run                      # debug on connected device/emulator
 dart analyze lib                 # lints: package:flutter_lints. `flutter analyze` crashes here (JSON FormatException, likely the non-ASCII "ı" in the project path)
-flutter test                     # test/widget_test.dart is only a placeholder smoke test
+flutter test                     # real tests only in test/backup_service_test.dart; widget_test.dart is a placeholder
 flutter test test/widget_test.dart --plain-name "<test name>"   # single test
 flutter build appbundle --release   # needs android/key.properties for signing; R8 minify + resource shrinking on
 dart run flutter_launcher_icons     # regenerate icons from assets/app_icon.png
@@ -39,11 +39,15 @@ dart run flutter_native_splash:create  # regenerate splash from pubspec config
 
 **Exam scoping**: `AppConstants.examSubjects` defines exams (YKS, LGS, KPSS, …) and their subjects, and `AppConstants.examDates` holds the countdown dates. `QuestionProvider.allQuestions/dueQuestions` getters filter to the selected exam plus `'Genel'`. The filter sentinel value is `'Tümü'`.
 
-**Deletion**: `softDeleteQuestion` removes the question from memory only, so the user can undo from a SnackBar. `hardDeleteQuestion` / `hardDeleteQuestionsBatch` delete the DB row and the image file. Batch operations call `notifyListeners()` only once at the end; keep it that way.
+**Provider getter cache (important)**: `dueQuestions`, `allQuestions`, `filteredQuestions`, `filterSubjects` and `uniqueCategories` return cached, unmodifiable lists. The cache is cleared only in the overridden `QuestionProvider.notifyListeners()`, so any code that mutates `_dueQuestions`/`_allQuestions`/`_selectedExam`/filters must call `notifyListeners()` afterwards or the UI shows stale data. `isLoading` is a counter of in-flight loads (`_activeLoads`), not a bool.
+
+**Deletion**: `softDeleteQuestion` removes the question from memory only, so the user can undo from a SnackBar. `hardDeleteQuestion` deletes the DB row and the image file. (The unused batch delete/update methods were removed; if bulk operations are reintroduced, check the DB result before deleting image files and call `notifyListeners()` once at the end.)
+
+**Backup / restore (`lib/services/backup_service.dart`)**: Settings page exports a `.zip` (shared via `share_plus`) and restores one picked with `file_picker`. Zip = `manifest.json` (`app`, `formatVersion`, `schemaVersion`) + `questions.json` (raw DB rows) + `prefs.json` (only `BackupService.prefKeys`) + `images/`. Restore validates first (throws `BackupException` with a user-facing Turkish message, touching nothing), then copies images, replaces all rows in one transaction (`DatabaseHelper.replaceAllQuestions`), writes prefs, and the settings page reloads every provider/service; old images are left for `GarbageCollectorService` to remove. When adding a new persisted pref or DB column, add it to `BackupService.prefKeys` / `DatabaseHelper.questionColumns`; bump `formatVersion` only for incompatible format changes. `writeArchive`/`readArchive` are platform-independent and covered by `test/backup_service_test.dart`.
 
 **Heavy work runs off the UI thread**: PDF generation (`PdfService`) runs in `Isolate.run`. Only plain maps are passed into the isolate, not `Question` objects or Flutter types.
 
-**Notifications**: `NotificationService` schedules one daily reminder (`flutter_local_notifications` + `timezone`). It is rescheduled after loading questions, after each review and after each delete.
+**Notifications**: `NotificationService` schedules one daily reminder (`flutter_local_notifications` + `timezone`). The local time zone comes from the device via `flutter_timezone` (falls back to `Europe/Istanbul` and reports to Sentry if lookup fails). It is rescheduled after loading questions, after each review and after each delete; `scheduleDailyNotification` is a no-op (after `cancelAll`) when the `notifications_enabled` pref is false.
 
 **Native**: the Android home widget is in `android/app/src/main/kotlin/com/zenstudy/app/ZenWidgetProvider.kt` with layout `res/layout/zen_widget.xml`. Flutter updates it with `HomeWidget.updateWidget(name: 'ZenWidgetProvider', iOSName: 'ZenWidget')`. Error reporting goes to Sentry (DSN set in `main.dart`).
 

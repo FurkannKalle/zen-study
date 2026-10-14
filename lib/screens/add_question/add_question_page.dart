@@ -9,6 +9,7 @@ import 'image_edit_page.dart';
 import '../../providers/question_provider.dart';
 import '../../core/constants.dart';
 import '../../services/compress_service.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AddQuestionPage extends StatefulWidget {
   const AddQuestionPage({super.key});
@@ -73,10 +74,11 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
           _selectedImage = File(croppedFile.path);
         });
       }
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('İşlem hatası: $e')),
+          SnackBar(content: const Text('Görsel alınamadı. Lütfen tekrar dene.')),
         );
       }
     }
@@ -98,7 +100,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
           _selectedImage = File(editedImagePath);
         });
       }
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Çizim sayfası açılamadı: $e')),
@@ -114,6 +117,9 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
       );
       return;
     }
+
+    // Provider, async boşluklardan önce alınır (BuildContext await sonrası kullanılmaz)
+    final questionProvider = context.read<QuestionProvider>();
 
     try {
       // 1. Önce sıkıştırma yap
@@ -131,7 +137,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         compressedFile?.path,
       );
 
-      await context.read<QuestionProvider>().addQuestion(
+      await questionProvider.addQuestion(
         imagePath: finalImagePath,
         subject: _selectedSubject!,
         topic: _topic.trim(), // Sadece boşluklardan oluşan konu isimlerini temizledik
@@ -151,7 +157,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         );
         Navigator.pop(context);
       }
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
     }
   }

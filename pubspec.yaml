@@ -22,7 +22,6 @@ dependencies:
   path_provider: ^2.1.6
   intl: ^0.20.3
   flutter_card_swiper: ^7.2.0
-  lottie: ^3.5.1
   flutter_local_notifications: ^22.3.0
   timezone: ^0.11.1
   shared_preferences: ^2.5.5
@@ -41,6 +40,10 @@ dependencies:
   signature: ^6.4.0
   sentry_flutter: ^8.14.2
   wakelock_plus: ^1.8.0
+  flutter_timezone: ^5.1.1
+  archive: ^4.5.2
+  share_plus: ^13.3.1
+  file_picker: ^13.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

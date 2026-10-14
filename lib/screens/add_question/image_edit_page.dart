@@ -4,6 +4,7 @@ import 'package:image_painter/image_painter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:typed_data';
 import '../../core/constants.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ImageEditPage extends StatefulWidget {
   final File imageFile;
@@ -28,7 +29,8 @@ class _ImageEditPageState extends State<ImageEditPage> {
       } else {
         if (mounted) Navigator.pop(context, widget.imageFile.path); 
       }
-    } catch (e) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       if (mounted) Navigator.pop(context, widget.imageFile.path);
     }
   }

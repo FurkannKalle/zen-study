@@ -1,4 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter/material.dart';
@@ -13,7 +15,15 @@ class NotificationService {
 
   Future<void> init() async {
     tz.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Europe/Istanbul')); // Türkiye saati (Odak için)
+    // Hatırlatıcı, kullanıcının bulunduğu yerin saatine göre kurulsun (yurt dışındaki kullanıcılar dahil)
+    try {
+      final localTimezone = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(localTimezone.identifier));
+    } catch (e, stack) {
+      // Saat dilimi okunamazsa veya veritabanında yoksa eski varsayılana (Türkiye saati) dön
+      Sentry.captureException(e, stackTrace: stack);
+      tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
+    }
 
     const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     // iOS için bildirim izinlerini uygulamanın en başında ekrana zorla atmaması veya atması için false ayarlayıp manuel soracağız.
@@ -33,16 +43,19 @@ class NotificationService {
     );
   }
 
-  Future<void> requestPermissions() async {
+  /// İzin verildiyse true döner. Sonuç null ise (ör. Android 12 ve altı, izin gerekmez) verilmiş sayılır.
+  Future<bool> requestPermissions() async {
+    bool? granted;
     if (Platform.isIOS) {
-      await _notificationsPlugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
+      granted = await _notificationsPlugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
         alert: true,
         badge: true,
         sound: true,
       );
     } else if (Platform.isAndroid) {
-      await _notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+      granted = await _notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
     }
+    return granted ?? true;
   }
 
   Future<TimeOfDay> getNotificationTime() async {
@@ -66,6 +79,10 @@ class NotificationService {
   Future<void> scheduleDailyNotification(int hour, int minute) async {
     // 1. Önce eski bildirimleri temizle
     await _notificationsPlugin.cancelAll();
+
+    // Kullanıcı ayarlardan hatırlatıcıyı kapattıysa (soru yükleme/tekrar/silme sonrası) yeniden kurma
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('notifications_enabled') ?? true)) return;
 
     // 2. Bugün seçilen saati belirle
     final now = tz.TZDateTime.now(tz.local);

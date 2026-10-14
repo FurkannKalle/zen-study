@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import '../../providers/question_provider.dart';
 import '../onboarding/exam_selection_page.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
+import '../../services/backup_service.dart';
+import '../../services/stats_service.dart';
+import '../../providers/theme_provider.dart';
+import '../../providers/streak_provider.dart';
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -47,8 +55,20 @@ class _SettingsPageState extends State<SettingsPage> {
     });
 
     if (value) {
-      // Bildirimleri aç
-      NotificationService.instance.requestPermissions();
+      // Bildirimleri aç (izin reddedilirse anahtarı geri kapat)
+      final granted = await NotificationService.instance.requestPermissions();
+      if (!granted) {
+        await prefs.setBool('notifications_enabled', false);
+        if (mounted) {
+          setState(() {
+            _isNotificationEnabled = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Bildirim izni verilmedi. Telefon ayarlarından açabilirsin.')),
+          );
+        }
+        return;
+      }
       final time = _notificationTime ?? const TimeOfDay(hour: 20, minute: 0);
       await NotificationService.instance.scheduleDailyNotification(time.hour, time.minute);
       if (mounted) {
@@ -126,9 +146,136 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _launchUrl(String urlString) async {
     final Uri url = Uri.parse(urlString);
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      debugPrint('Could not launch $url');
+    bool launched = false;
+    try {
+      launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Could not launch $url: $e');
     }
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bağlantı açılamadı. İnternet bağlantını kontrol et.')),
+      );
+    }
+  }
+
+  // --- YEDEKLEME ---
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showProgressDialog(String message) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 20),
+              Expanded(child: Text(message)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _closeProgressDialog() {
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+  }
+
+  Future<void> _exportBackup() async {
+    _showProgressDialog('Yedek hazırlanıyor...');
+    File? backupFile;
+    try {
+      backupFile = await BackupService.exportBackup();
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    } finally {
+      _closeProgressDialog();
+    }
+
+    if (!mounted) return;
+    if (backupFile == null) {
+      _showSnack('Yedek oluşturulamadı. Lütfen tekrar dene.');
+      return;
+    }
+
+    // iPad'de paylaşım penceresinin konumu için gerekli
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(backupFile.path)],
+        subject: 'Zen Study yedeği',
+        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      ));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      _showSnack('Paylaşım menüsü açılamadı.');
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    final picked = await FilePicker.pickFile(type: FileType.any);
+    final path = picked?.path;
+    if (path == null || !mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yedekten geri yüklensin mi?'),
+        content: const Text(
+          'Telefondaki tüm sorular, görseller ve istatistikler silinip seçtiğin yedektekilerle değiştirilecek. Bu işlem geri alınamaz.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Geri Yükle'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    // Provider'lar async boşluklardan önce alınır
+    final questionProvider = context.read<QuestionProvider>();
+    final themeProvider = context.read<ThemeProvider>();
+    final streakProvider = context.read<StreakProvider>();
+
+    _showProgressDialog('Yedek geri yükleniyor...');
+    String message = 'Yedek başarıyla geri yüklendi 🌿';
+    try {
+      await BackupService.restoreBackup(path);
+
+      // Uygulamanın tüm durumunu geri yüklenen veriden yeniden oku
+      questionProvider.setFilter('Tümü');
+      questionProvider.setCategoryFilter('Tümü');
+      await questionProvider.loadUserExam();
+      await questionProvider.loadDueQuestions();
+      await questionProvider.loadAllQuestions(); // Bildirimi yeniden kurar, eski görselleri temizler
+      await StatsService.instance.reload();
+      await themeProvider.reload();
+      await streakProvider.checkStreak(); // Widget'ı da günceller
+      await _loadNotificationSettings();
+    } on BackupException catch (e) {
+      message = e.message;
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      message = 'Geri yükleme sırasında bir hata oluştu. Lütfen tekrar dene.';
+    } finally {
+      _closeProgressDialog();
+    }
+    _showSnack(message);
   }
 
   @override
@@ -280,7 +427,55 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   
                   const SizedBox(height: 12),
-                  
+
+                  // --- Veri Yedekleme ---
+                  Card(
+                    elevation: 0,
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: Icon(Icons.upload_file_outlined, color: theme.colorScheme.primary),
+                          title: Text(
+                            'Yedeği Dışa Aktar',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          subtitle: const Text('Sorular, görseller ve istatistikler tek dosyada.'),
+                          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            _exportBackup();
+                          },
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        Divider(height: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+                        ListTile(
+                          leading: Icon(Icons.restore_outlined, color: theme.colorScheme.primary),
+                          title: Text(
+                            'Yedekten Geri Yükle',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          subtitle: const Text('Mevcut verilerin yerine yedektekiler gelir.'),
+                          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            _restoreBackup();
+                          },
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
                   // --- Gizlilik Politikası ---
                   Card(
                     elevation: 0,
