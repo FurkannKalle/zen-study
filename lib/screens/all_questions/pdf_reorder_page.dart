@@ -59,11 +59,9 @@ class _PdfReorderPageState extends State<PdfReorderPage> {
             child: ReorderableListView.builder(
               padding: const EdgeInsets.only(bottom: 100), // FAB'in altına girmemesi için alt boşluk
         itemCount: _currentList.length,
-        onReorder: (oldIndex, newIndex) {
+        // onReorderItem, newIndex'i çıkarılan öğeye göre zaten düzeltilmiş verir
+        onReorderItem: (oldIndex, newIndex) {
           setState(() {
-            if (newIndex > oldIndex) {
-              newIndex -= 1;
-            }
             final item = _currentList.removeAt(oldIndex);
             _currentList.insert(newIndex, item);
           });

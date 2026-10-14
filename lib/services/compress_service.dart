@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class CompressService {
   CompressService._();
@@ -28,8 +30,9 @@ class CompressService {
         return File(result.path);
       }
       return null;
-    } catch (e) {
-      print("Görsel sıkıştırma hatası: $e");
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      debugPrint("Görsel sıkıştırma hatası: $e");
       return null; // Hata olursa null dön, sistemi çökertme
     }
   }

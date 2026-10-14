@@ -56,7 +56,8 @@ class _HomePageState extends State<HomePage> {
       body: SafeArea(
         child: Consumer<QuestionProvider>(
           builder: (context, provider, child) {
-            if (provider.isLoading) {
+            // Spinner yalnızca gösterilecek veri yokken; arka plan yenilemesinde sayfa ve kaydırma konumu korunur
+            if (provider.isLoading && provider.dueQuestions.isEmpty && provider.allQuestions.isEmpty) {
               return Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary));
             }
             return CustomScrollView(
@@ -339,7 +340,7 @@ class _HomePageState extends State<HomePage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest ?? Theme.of(context).cardColor,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(

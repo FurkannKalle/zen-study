@@ -11,6 +11,7 @@ import '../../widgets/full_screen_image_viewer.dart';
 import '../../services/pdf_service.dart';
 import '../../services/stats_service.dart';
 import 'pdf_reorder_page.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AllQuestionsPage extends StatefulWidget {
   final bool startInSelectionMode;
@@ -22,16 +23,16 @@ class AllQuestionsPage extends StatefulWidget {
 }
 
 class _AllQuestionsPageState extends State<AllQuestionsPage> {
+  static const int _maxPdfQuestions = 100;
   bool _isSelectionMode = false;
   List<Question> _selectedQuestions = [];
 
   @override
   void initState() {
     super.initState();
+    // Liste provider'da zaten güncel tutuluyor (ekleme/tekrar/silme/sınav değişimi); her açılışta
+    // DB'yi baştan okumak, bildirimi yeniden kurmak ve görsel temizliği tetiklemek gereksizdi.
     _isSelectionMode = widget.startInSelectionMode;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<QuestionProvider>().loadAllQuestions();
-    });
   }
 
   @override
@@ -89,7 +90,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
       body: SafeArea(
         child: Consumer<QuestionProvider>(
           builder: (context, provider, child) {
-            if (provider.isLoading) {
+            // Spinner yalnızca gösterilecek veri yokken; yenileme sırasında ızgara ve kaydırma konumu korunur
+            if (provider.isLoading && provider.allQuestions.isEmpty) {
               return const Center(child: CircularProgressIndicator());
             }
             if (provider.allQuestions.isEmpty) {
@@ -215,6 +217,13 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
           ? FloatingActionButton.extended(
               onPressed: () async {
                 HapticFeedback.lightImpact();
+                // Tüm görseller PDF üretiminde aynı anda bellekte tutulur; çok büyük seçimler cihazı çökertebilir
+                if (_selectedQuestions.length > _maxPdfQuestions) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Tek denemede en fazla $_maxPdfQuestions soru seçebilirsin.')),
+                  );
+                  return;
+                }
                 final reorderedList = await Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -222,6 +231,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                   ),
                 );
 
+                if (!context.mounted) return;
                 if (reorderedList != null && reorderedList is List<Question>) {
                   _showLayoutSelectionSheet(context, reorderedList);
                 }
@@ -382,7 +392,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
           _selectedQuestions.clear();
         });
       }
-    } catch (e, stackTrace) {
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('PDF oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.')),

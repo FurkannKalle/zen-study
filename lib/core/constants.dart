@@ -34,6 +34,7 @@ class AppConstants {
     'YDS': ['Kelime Bilgisi', 'Gramer', 'Cümle Tamamlama', 'Çeviri', 'Paragraf', 'Diyalog'],
     'TUS': ['Anatomi', 'Fizyoloji-Histoloji', 'Biyokimya', 'Mikrobiyoloji', 'Patoloji', 'Farmakoloji', 'Dahiliye', 'Pediatri', 'Cerrahi', 'Kadın Doğum', 'Küçük Stajlar'],
     'DUS': ['Temel Bilimler', 'Protetik Diş', 'Restoratif Diş', 'Ağız ve Çene Cerrahisi', 'Ortodonti', 'Endodonti', 'Periodontoloji', 'Pedodonti', 'Ağız ve Çene Radyolojisi'],
+    'DGS': ['Sayısal Yetenek', 'Sözel Yetenek'],
     'Diğer': ['Genel Yetenek', 'Genel Kültür', 'Yabancı Dil', 'Alan Bilgisi']
   };
   

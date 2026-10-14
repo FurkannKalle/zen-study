@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class StreakProvider with ChangeNotifier {
   int _currentStreak = 0;
@@ -17,13 +18,14 @@ class StreakProvider with ChangeNotifier {
     final today = DateTime(now.year, now.month, now.day);
     bool didIncrease = false;
 
-    if (lastLoginStr == null) {
-      // İlk giriş: Seriyi başlat
+    final lastLogin = lastLoginStr == null ? null : DateTime.tryParse(lastLoginStr);
+
+    if (lastLogin == null) {
+      // İlk giriş (veya okunamayan kayıt): Seriyi başlat
       _currentStreak = 1;
       await prefs.setString('lastLoginDate', today.toIso8601String());
       await prefs.setInt('currentStreak', _currentStreak);
     } else {
-      final lastLogin = DateTime.parse(lastLoginStr);
       final difference = today.difference(lastLogin).inDays;
 
       if (difference == 0) {
@@ -52,24 +54,32 @@ class StreakProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final String todayDate = DateTime.now().toIso8601String().substring(0, 10);
     
-    final dailyReviewsStr = prefs.getString('dailyReviews');
-    Map<String, dynamic> dailyReviews = {};
-    if (dailyReviewsStr != null) {
-      dailyReviews = json.decode(dailyReviewsStr);
-    }
+    final dailyReviews = _decodeDailyReviews(prefs.getString('dailyReviews'));
     
     dailyReviews[todayDate] = (dailyReviews[todayDate] as int? ?? 0) + 1;
+
+    // Bu kayıt yalnızca haftalık grafik/widget için kullanılır; sınırsız büyümesin diye son 90 gün tutulur
+    final cutoff = DateTime.now().subtract(const Duration(days: 90)).toIso8601String().substring(0, 10);
+    dailyReviews.removeWhere((date, _) => date.compareTo(cutoff) < 0);
     await prefs.setString('dailyReviews', json.encode(dailyReviews));
     notifyListeners();
+    await _updateHomeWidget(); // Widget'taki bugünkü sayı hemen güncellensin
+  }
+
+  // Bozuk/okunamayan kayıtta uygulamayı çökertmek yerine boş geçmişle devam et
+  Map<String, dynamic> _decodeDailyReviews(String? raw) {
+    if (raw == null) return {};
+    try {
+      return Map<String, dynamic>.from(json.decode(raw) as Map);
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      return {};
+    }
   }
 
   Future<List<Map<String, dynamic>>> getWeeklyActivity() async {
     final prefs = await SharedPreferences.getInstance();
-    final dailyReviewsStr = prefs.getString('dailyReviews');
-    Map<String, dynamic> dailyReviews = {};
-    if (dailyReviewsStr != null) {
-      dailyReviews = json.decode(dailyReviewsStr);
-    }
+    final dailyReviews = _decodeDailyReviews(prefs.getString('dailyReviews'));
 
     List<Map<String, dynamic>> weeklyData = [];
     final now = DateTime.now();
@@ -98,6 +108,9 @@ class StreakProvider with ChangeNotifier {
   Future<void> _updateHomeWidget() async {
     try {
       final List<Map<String, dynamic>> weekData = await getWeeklyActivity();
+      // checkStreak henüz çalışmadıysa bellekteki değer 0'dır; kayıtlı seriyi kullan
+      final prefs = await SharedPreferences.getInstance();
+      final streak = prefs.getInt('currentStreak') ?? _currentStreak;
       final Map<String, int> daysMap = {};
       
       for (var day in weekData) {
@@ -105,7 +118,7 @@ class StreakProvider with ChangeNotifier {
       }
       
       final String jsonPayload = json.encode({
-        'streak': _currentStreak,
+        'streak': streak,
         'days': daysMap
       });
       

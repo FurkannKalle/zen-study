@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import '../core/constants.dart';
 
 class FocusSession {
@@ -190,17 +191,26 @@ class StatsService extends ChangeNotifier {
     return distribution;
   }
 
+  /// Geçmişi SharedPreferences'tan yeniden okur (yedekten geri yükleme sonrası)
+  Future<void> reload() => _loadSessions();
+
   Future<void> _loadSessions() async {
     final prefs = await SharedPreferences.getInstance();
     final String? sessionsJson = prefs.getString(_statsPrefKey);
     _selectedExam = prefs.getString('selectedExam');
 
     if (sessionsJson != null) {
-      final List<dynamic> decodedList = json.decode(sessionsJson);
-      _sessions = decodedList.map((json) => FocusSession.fromJson(json)).toList();
-      
-      // Tarihe göre sırala (en yeniden eskiye)
-      _sessions.sort((a, b) => b.date.compareTo(a.date));
+      try {
+        final List<dynamic> decodedList = json.decode(sessionsJson);
+        _sessions = decodedList.map((json) => FocusSession.fromJson(json)).toList();
+
+        // Tarihe göre sırala (en yeniden eskiye)
+        _sessions.sort((a, b) => b.date.compareTo(a.date));
+      } catch (e, stack) {
+        // Bozuk kayıt istatistik ekranını çökertmesin; boş geçmişle devam edilir
+        _sessions = [];
+        Sentry.captureException(e, stackTrace: stack);
+      }
     }
     
     _generatedPdfCount = prefs.getInt(_pdfCountKey) ?? 0;
@@ -208,9 +218,14 @@ class StatsService extends ChangeNotifier {
   }
 
   Future<void> _saveSessions() async {
-    final prefs = await SharedPreferences.getInstance();
-    final List<Map<String, dynamic>> jsonList = _sessions.map((s) => s.toJson()).toList();
-    await prefs.setString(_statsPrefKey, json.encode(jsonList));
+    // addSession bu metodu beklemediği için hatalar burada yakalanıp raporlanır
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final List<Map<String, dynamic>> jsonList = _sessions.map((s) => s.toJson()).toList();
+      await prefs.setString(_statsPrefKey, json.encode(jsonList));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
   }
 
   void addSession(int minutes, String? subject, bool isSuccess) {
