@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Gradle derleme çıktıları (raporlar dahil) takip edilmez
+/build/
