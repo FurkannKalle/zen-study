@@ -149,8 +149,11 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Soru başarıyla kaydedildi 🌿', style: TextStyle(color: AppConstants.backgroundZen, fontWeight: FontWeight.bold)),
-            backgroundColor: AppConstants.primaryAccent,
+            content: Text(
+              'Soru başarıyla kaydedildi 🌿',
+              style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),

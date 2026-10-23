@@ -5,6 +5,19 @@ import 'package:provider/provider.dart';
 import '../../services/stats_service.dart';
 import '../../providers/question_provider.dart';
 
+/// Grafik dilimleri: değere göre büyükten küçüğe. [maxSlices]'tan fazla kalem varsa en büyük
+/// (maxSlices - 1) tanesi gösterilir, kalanlar tek bir "Diğer" diliminde toplanır.
+/// Böylece paletteki her renk tek bir derse ait olur (önceden 7. dersten itibaren renkler tekrar ediyordu).
+List<MapEntry<String, int>> groupForChart(Map<String, int> distribution, {int maxSlices = 6}) {
+  final sorted = distribution.entries.where((e) => e.value > 0).toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  if (sorted.length <= maxSlices) return sorted;
+
+  final top = sorted.take(maxSlices - 1).toList();
+  final otherTotal = sorted.skip(maxSlices - 1).fold(0, (sum, e) => sum + e.value);
+  return [...top, MapEntry('Diğer', otherTotal)];
+}
+
 class StatsPage extends StatefulWidget {
   const StatsPage({super.key});
 
@@ -60,11 +73,11 @@ class _StatsPageState extends State<StatsPage> {
           ),
           bottom: TabBar(
             labelColor: Theme.of(context).colorScheme.primary,
-            unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+            unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
             indicatorColor: Theme.of(context).colorScheme.primary,
             tabs: const [
               Tab(icon: Icon(Icons.spa), text: 'Zen Odak'),
-              Tab(icon: Icon(Icons.library_books), text: 'Kütüphane'),
+              Tab(icon: Icon(Icons.library_books), text: 'Soru Dağılımı'),
             ],
           ),
         ),
@@ -160,14 +173,18 @@ class _StatsPageState extends State<StatsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Haftalık Hedef: ${formatMinutesToHours(stats.weeklyGoalMinutes)}',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
+              // Dar ekran / büyük yazı tipinde iki metin yan yana sığmayabilir: başlık esner, alt satıra geçer
+              Expanded(
+                child: Text(
+                  'Haftalık Hedef: ${formatMinutesToHours(stats.weeklyGoalMinutes)}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '${formatMinutesToHours(stats.currentWeekFocusMinutes)} / ${formatMinutesToHours(stats.weeklyGoalMinutes)}',
                 style: TextStyle(
@@ -268,6 +285,7 @@ class _StatsPageState extends State<StatsPage> {
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Theme.of(context).colorScheme.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(height: 4),
@@ -321,23 +339,19 @@ class _StatsPageState extends State<StatsPage> {
               ),
             )
           else ...[
-            SizedBox(
-              height: 200,
-              child: PieChart(
-                PieChartData(
-                  sectionsSpace: 4,
-                  centerSpaceRadius: 50,
-                  sections: _generateSections(context, distribution),
-                  borderData: FlBorderData(show: false),
-                ),
-              ),
+            _buildDonut(
+              context,
+              groupForChart(distribution),
+              centerSpaceRadius: 50,
+              centerValue: '${distribution.values.fold(0, (sum, v) => sum + v)}',
+              centerUnit: 'dk',
             ),
             const SizedBox(height: 24),
             Wrap(
               spacing: 16,
               runSpacing: 12,
               alignment: WrapAlignment.center,
-              children: _generateLegends(context, distribution),
+              children: _buildLegends(context, groupForChart(distribution), (value) => '$value dk'),
             ),
           ]
         ],
@@ -345,62 +359,88 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  List<PieChartSectionData> _generateSections(BuildContext context, Map<String, int> distribution) {
-    final List<PieChartSectionData> sections = [];
-    int i = 0;
-    
-    distribution.forEach((subject, minutes) {
-      final color = _zenColors[i % _zenColors.length];
-      sections.add(
-        PieChartSectionData(
-          color: color,
-          value: minutes.toDouble(),
-          title: '$minutes dk',
-          radius: 40,
-          titleStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      );
-      i++;
-    });
-
-    return sections;
+  /// "Diğer" dilimi nötr renkte; diğerleri paletten sırayla (en fazla 5 + Diğer = renk tekrarı yok)
+  Color _sliceColor(BuildContext context, List<MapEntry<String, int>> entries, int index) {
+    if (entries[index].key == 'Diğer' && index == entries.length - 1 && entries.length > 1) {
+      return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3);
+    }
+    return _zenColors[index % _zenColors.length];
   }
 
-  List<Widget> _generateLegends(BuildContext context, Map<String, int> distribution) {
-    final List<Widget> legends = [];
-    int i = 0;
-    
-    distribution.forEach((subject, minutes) {
-      final color = _zenColors[i % _zenColors.length];
-      legends.add(
+  /// Dilim üzerinde yazı yok (açık dilimlerde beyaz yazı okunmuyordu); değerler açıklamada, toplam ortada
+  Widget _buildDonut(
+    BuildContext context,
+    List<MapEntry<String, int>> entries, {
+    required double centerSpaceRadius,
+    required String centerValue,
+    required String centerUnit,
+  }) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return SizedBox(
+      height: 200,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          PieChart(
+            PieChartData(
+              sectionsSpace: 4,
+              centerSpaceRadius: centerSpaceRadius,
+              borderData: FlBorderData(show: false),
+              sections: [
+                for (var i = 0; i < entries.length; i++)
+                  PieChartSectionData(
+                    color: _sliceColor(context, entries, i),
+                    value: entries[i].value.toDouble(),
+                    showTitle: false,
+                    radius: 40,
+                  ),
+              ],
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                centerValue,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              Text(centerUnit, style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildLegends(BuildContext context, List<MapEntry<String, int>> entries, String Function(int) formatValue) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return [
+      for (var i = 0; i < entries.length; i++)
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 12,
               height: 12,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: _sliceColor(context, entries, i)),
             ),
             const SizedBox(width: 8),
             Text(
-              subject,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
+              entries[i].key,
+              style: TextStyle(fontSize: 12, color: onSurface, fontWeight: FontWeight.w600),
+            ),
+            Text(
+              ' · ${formatValue(entries[i].value)}',
+              style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7)),
             ),
           ],
         ),
-      );
-      i++;
-    });
-
-    return legends;
+    ];
   }
 
   Widget _buildDailyBarChart(BuildContext context, StatsService stats) {
@@ -521,12 +561,14 @@ class _StatsPageState extends State<StatsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Benim Ormanım',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
+              Expanded(
+                child: Text(
+                  'Benim Ormanım',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
               if (stats.sessions.isNotEmpty)
@@ -534,7 +576,7 @@ class _StatsPageState extends State<StatsPage> {
                   onPressed: () {
                     _showClearDataDialog(context, stats);
                   },
-                  child: Text('Temizle', style: TextStyle(color: Colors.red.shade400)),
+                  child: Text('Temizle', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
             ],
           ),
@@ -574,10 +616,18 @@ class _StatsPageState extends State<StatsPage> {
           ),
           ElevatedButton(
             onPressed: () {
+              // Pencere kapanmadan önce alınır (kapandıktan sonra bu bağlam geçersiz olur)
+              final messenger = ScaffoldMessenger.of(context);
               stats.clearAllStats();
               Navigator.pop(context);
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Ormanın temizlendi. Yeni bir başlangıç için hazırsın 🌱')),
+              );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade400, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             child: const Text('Evet, Sil'),
           ),
         ],
@@ -727,23 +777,19 @@ class _StatsPageState extends State<StatsPage> {
                             ),
                           )
                         else ...[
-                          SizedBox(
-                            height: 200,
-                            child: PieChart(
-                              PieChartData(
-                                sectionsSpace: 4,
-                                centerSpaceRadius: 60, // Donut mantığı için radius büyütüldü
-                                sections: _generateLibrarySections(context, distribution),
-                                borderData: FlBorderData(show: false),
-                              ),
-                            ),
+                          _buildDonut(
+                            context,
+                            groupForChart(distribution),
+                            centerSpaceRadius: 60,
+                            centerValue: '$totalCount',
+                            centerUnit: 'soru',
                           ),
                           const SizedBox(height: 24),
                           Wrap(
                             spacing: 16,
                             runSpacing: 12,
                             alignment: WrapAlignment.center,
-                            children: _generateLibraryLegends(context, distribution),
+                            children: _buildLegends(context, groupForChart(distribution), (value) => '$value'),
                           ),
                         ]
                       ],
@@ -786,63 +832,5 @@ class _StatsPageState extends State<StatsPage> {
         );
       },
     );
-  }
-
-  List<PieChartSectionData> _generateLibrarySections(BuildContext context, Map<String, int> distribution) {
-    final List<PieChartSectionData> sections = [];
-    int i = 0;
-    
-    distribution.forEach((subject, count) {
-      final color = _zenColors[i % _zenColors.length];
-      sections.add(
-        PieChartSectionData(
-          color: color,
-          value: count.toDouble(),
-          title: '$count',
-          radius: 40,
-          titleStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      );
-      i++;
-    });
-
-    return sections;
-  }
-
-  List<Widget> _generateLibraryLegends(BuildContext context, Map<String, int> distribution) {
-    final List<Widget> legends = [];
-    int i = 0;
-    
-    distribution.forEach((subject, count) {
-      final color = _zenColors[i % _zenColors.length];
-      legends.add(
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$subject ($count)',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      );
-      i++;
-    });
-
-    return legends;
   }
 }

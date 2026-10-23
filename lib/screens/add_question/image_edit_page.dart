@@ -37,15 +37,17 @@ class _ImageEditPageState extends State<ImageEditPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppConstants.backgroundZen,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Düzenle ve Çiz'),
-        backgroundColor: AppConstants.backgroundZen,
-        foregroundColor: AppConstants.textPrimary,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        foregroundColor: theme.colorScheme.onSurface,
         actions: [
           IconButton(
-            icon: const Icon(Icons.check, color: AppConstants.primaryAccent),
+            tooltip: 'Kaydet',
+            icon: Icon(Icons.check, color: theme.colorScheme.primary),
             onPressed: _saveAndReturn,
           ),
         ],

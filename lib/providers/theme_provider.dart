@@ -2,28 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeProvider extends ChangeNotifier {
-  static const String _themePrefKey = 'isDarkMode';
-  bool _isDarkMode = false;
+  /// 'system' | 'light' | 'dark'
+  static const String _modePrefKey = 'themeMode';
+  // Eski sürümlerdeki aç/kapa anahtarı; yalnızca geçiş için okunur
+  static const String _legacyDarkPrefKey = 'isDarkMode';
 
-  bool get isDarkMode => _isDarkMode;
+  ThemeMode _themeMode = ThemeMode.system;
+
+  ThemeMode get themeMode => _themeMode;
 
   ThemeProvider() {
     reload();
   }
 
-  /// Tercihi SharedPreferences'tan okur (açılışta ve yedekten geri yükleme sonrası)
+  /// Tercihi SharedPreferences'tan okur (açılışta ve yedekten geri yükleme sonrası).
+  /// Hiç seçim yapılmamışsa telefonun ayarı (Sistem) izlenir.
   Future<void> reload() async {
     final prefs = await SharedPreferences.getInstance();
-    _isDarkMode = prefs.getBool(_themePrefKey) ?? false;
+    final stored = prefs.getString(_modePrefKey);
+    if (stored != null) {
+      _themeMode = ThemeMode.values.firstWhere((m) => m.name == stored, orElse: () => ThemeMode.system);
+    } else {
+      final legacyDark = prefs.getBool(_legacyDarkPrefKey);
+      _themeMode = legacyDark == null ? ThemeMode.system : (legacyDark ? ThemeMode.dark : ThemeMode.light);
+    }
     notifyListeners();
   }
 
-  Future<void> toggleTheme() async {
-    _isDarkMode = !_isDarkMode;
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
     notifyListeners();
-    
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_themePrefKey, _isDarkMode);
+    await prefs.setString(_modePrefKey, mode.name);
+  }
+
+  /// Ana sayfadaki hızlı geçiş: o an görünen temanın tersini sabitler
+  Future<void> toggleFrom(Brightness current) {
+    return setThemeMode(current == Brightness.dark ? ThemeMode.light : ThemeMode.dark);
   }
 
   ThemeData get lightTheme {
@@ -43,6 +59,8 @@ class ThemeProvider extends ChangeNotifier {
         surface: Color(0xFFF9F6F0),
         onPrimary: Color(0xFFF9F6F0),
         onSurface: Colors.black87,
+        error: Color(0xFFC4573A), // Terakota (Zor rengiyle aynı aile; açık zeminde okunur koyuluk)
+        onError: Colors.white,
       ),
       iconTheme: const IconThemeData(color: Color(0xFF1A3626)),
       fontFamily: 'Quicksand',
@@ -54,30 +72,47 @@ class ThemeProvider extends ChangeNotifier {
     );
   }
 
+  // Gece Ormanı paleti: tüm yüzeyler aynı yeşil aileden (önceden Material'ın gri/mor varsayılanları karışıyordu).
+  // Gövde metni saf krem yerine biraz kısık krem: gece uzun okumada göz yormaz.
+  static const Color _nightBackground = Color(0xFF0F1F16);
+  static const Color _nightText = Color(0xFFE4DFD3);
+  static const Color _nightTitle = Color(0xFFF4F1EA);
+
   ThemeData get darkTheme {
     return ThemeData(
       brightness: Brightness.dark,
       primaryColor: const Color(0xFFF9F6F0), // Yulaf
-      scaffoldBackgroundColor: const Color(0xFF0F1F16), // Gece Ormanı
+      scaffoldBackgroundColor: _nightBackground,
       cardColor: const Color(0xFF183022), // Koyu Yeşilin bir tık açığı (Kartlar)
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: IconThemeData(color: Color(0xFFF9F6F0)),
+        iconTheme: IconThemeData(color: _nightText),
       ),
       colorScheme: const ColorScheme.dark(
         primary: Color(0xFF6B9A7B), // Pastel/Açık yeşil (Okunabilirlik için)
-        secondary: Color(0xFF8A9A5B), 
-        surface: Color(0xFF121212),
-        onPrimary: Color(0xFF121212),
-        onSurface: Color(0xFFF9F6F0),
+        onPrimary: _nightBackground,
+        secondary: Color(0xFF8A9A5B),
+        onSecondary: _nightBackground,
+        surface: _nightBackground,
+        onSurface: _nightText,
+        onSurfaceVariant: Color(0xFFB9B4A8),
+        surfaceContainerLowest: Color(0xFF0B1810),
+        surfaceContainerLow: Color(0xFF132619),
+        surfaceContainer: Color(0xFF17301F),
+        surfaceContainerHigh: Color(0xFF1C3626),
+        surfaceContainerHighest: Color(0xFF223F2D),
+        outline: Color(0xFF3A5444),
+        outlineVariant: Color(0xFF2A4233),
+        error: Color(0xFFE88A6C), // Terakota (koyu zeminde okunur açıklık)
+        onError: _nightBackground,
       ),
-      iconTheme: const IconThemeData(color: Color(0xFFF9F6F0)),
+      iconTheme: const IconThemeData(color: _nightText),
       fontFamily: 'Quicksand',
       textTheme: ThemeData.dark().textTheme.copyWith(
-        bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFFF9F6F0)),
-        bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFFF9F6F0)),
-        titleLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFFF9F6F0), fontWeight: FontWeight.bold),
+        bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
+        bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
+        titleLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontWeight: FontWeight.bold),
       ),
     );
   }
