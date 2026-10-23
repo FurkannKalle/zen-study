@@ -1,4 +1,4 @@
-package com.zenstudy.app
+package com.zenstudyo.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,4 +1,4 @@
-package com.zenstudy.app
+package com.zenstudyo.app
 
 import android.appwidget.AppWidgetManager
 import android.content.Context

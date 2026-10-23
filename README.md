@@ -1,4 +1,4 @@
-# Zen Study
+# Zen Studyo
 An Offline-First, highly optimized minimalist study companion for students. 
 
 ## Features

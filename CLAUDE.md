@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-"Zen Study" (package `soru_takip_uygulamasi`, Android id `com.zenstudy.app`): an offline-first Flutter app where students photograph questions they got wrong and re-review them with spaced repetition. It also has a Pomodoro-style focus timer, stats, a streak counter, PDF export and a home-screen widget. The UI is Turkish only (locale `tr_TR`), and code comments are in Turkish. There is no backend; all data lives on the device.
+"Zen Studyo" (package `soru_takip_uygulamasi`, Android id / iOS bundle id `com.zenstudyo.app`): an offline-first Flutter app where students photograph questions they got wrong and re-review them with spaced repetition. It also has a Pomodoro-style focus timer, stats, a streak counter, PDF export and a home-screen widget. The UI is Turkish only (locale `tr_TR`), and code comments are in Turkish. There is no backend; all data lives on the device.
 
 ## Commands
 
@@ -49,7 +49,7 @@ dart run flutter_native_splash:create  # regenerate splash from pubspec config
 
 **Notifications**: `NotificationService` schedules one daily reminder (`flutter_local_notifications` + `timezone`). The local time zone comes from the device via `flutter_timezone` (falls back to `Europe/Istanbul` and reports to Sentry if lookup fails). It is rescheduled after loading questions, after each review and after each delete; `scheduleDailyNotification` is a no-op (after `cancelAll`) when the `notifications_enabled` pref is false.
 
-**Native**: the Android home widget is in `android/app/src/main/kotlin/com/zenstudy/app/ZenWidgetProvider.kt` with layout `res/layout/zen_widget.xml`. Flutter updates it with `HomeWidget.updateWidget(name: 'ZenWidgetProvider', iOSName: 'ZenWidget')`. Error reporting goes to Sentry (DSN set in `main.dart`).
+**Native**: the Android home widget is in `android/app/src/main/kotlin/com/zenstudyo/app/ZenWidgetProvider.kt` with layout `res/layout/zen_widget.xml`. Flutter updates it with `HomeWidget.updateWidget(name: 'ZenWidgetProvider', iOSName: 'ZenWidget')`. Error reporting goes to Sentry (DSN set in `main.dart`).
 
 **Theming**: colors and radii are in `lib/core/constants.dart` (`AppConstants`). Light and dark `ThemeData` come from `ThemeProvider`, and the font is Quicksand (declared in `pubspec.yaml` from `assets/fonts/`).
 

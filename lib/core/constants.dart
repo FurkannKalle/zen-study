@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AppConstants {
-  static const String appName = 'Soru Takip Zen';
+  static const String appName = 'Zen Studyo';
 
   // Zen Theme Colors
   static const Color backgroundZen = Color(0xFFF9F6F0); // Warm Oat / Beige
