@@ -63,8 +63,35 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
     _selectedSound = sound;
     if (isRunning) {
       _playAmbientSound();
+    } else {
+      _previewSound();
     }
     notifyListeners();
+  }
+
+  Timer? _previewTimer;
+
+  /// Sayaç çalışmıyorken seçilen sesi 3 sn dinletir (kullanıcı ne seçtiğini duysun)
+  void _previewSound() {
+    _previewTimer?.cancel();
+    _playAmbientSound(); // 'sessiz' seçildiyse çalan önizlemeyi durdurur
+    if (_selectedSound == 'sessiz') return;
+    _previewTimer = Timer(const Duration(seconds: 3), () {
+      if (!isRunning) _stopAmbientSound();
+    });
+  }
+
+  /// Tamamlanan her odak seansında artar; sayfa bunu dinleyip kutlama gösterir
+  final ValueNotifier<int> completedFocusCount = ValueNotifier<int>(0);
+
+  /// Geçerli seansın (odak veya mola) toplam süresi
+  int get totalSeconds => isBreakTime ? 5 * 60 : _selectedMinutes * 60;
+
+  /// 0..1 arası ilerleme (ilerleme halkası için)
+  double get progress {
+    if (isCompleted && !isRunning) return 1.0; // Seans bitti, mola henüz başlamadı: halka dolu kalsın
+    if (!isRunning) return 0.0;
+    return (1 - remainingSeconds / totalSeconds).clamp(0.0, 1.0);
   }
 
   Timer? _timer;
@@ -111,6 +138,7 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
     isCompleted = false;
     hasFailedFocus = false;
     _penaltyTimer?.cancel();
+    _previewTimer?.cancel(); // Önizleme sayacı ortam sesini erken kesmesin
     WakelockPlus.enable(); // Ekranın donanım uyku moduna geçmesini engeller
     
     // Eğer mola modundaysak, süreyi kesin olarak 5 dakika (300 sn) başlat. Yoksa kullanıcının seçtiği odak süresiyle başlat.
@@ -136,9 +164,10 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
           isCompleted = true;
           // İstatistiği kaydet (Başarılı)
           StatsService.instance.addSession(_selectedMinutes, _selectedSubject, true);
-          
+
           isBreakTime = true;
           remainingSeconds = 5 * 60; // 5 dakika mola
+          completedFocusCount.value++;
         } else {
           // Mola bitti, normal duruma dönüş
           isBreakTime = false;
@@ -153,7 +182,25 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void stopTimer() {
+    // Molayı erken bitirmek başarısızlık değildir: fidan kurumaz, istatistiğe yazılmaz
+    if (isBreakTime) {
+      skipBreak();
+      return;
+    }
     failTimer();
+  }
+
+  /// Molayı bitirir/atlar ve yeni bir odak seansına hazırlar
+  void skipBreak() {
+    _timer?.cancel();
+    _stopAmbientSound();
+    WakelockPlus.disable();
+    isRunning = false;
+    isBreakTime = false;
+    isCompleted = false;
+    isFailed = false;
+    remainingSeconds = _selectedMinutes * 60;
+    notifyListeners();
   }
 
   void failTimer() {
@@ -196,6 +243,8 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _penaltyTimer?.cancel();
+    _previewTimer?.cancel();
+    completedFocusCount.dispose();
     WakelockPlus.disable();
     _audioPlayer.dispose();
     super.dispose();

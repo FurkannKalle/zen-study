@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/notification_service.dart';
-import '../../core/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import '../../providers/question_provider.dart';
@@ -90,26 +89,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _changeNotificationTime() async {
     final initialTime = _notificationTime ?? const TimeOfDay(hour: 20, minute: 0);
     
+    // Saat seçici uygulamanın temasını (açık/koyu) kullanır
     final TimeOfDay? newTime = await showTimePicker(
       context: context,
       initialTime: initialTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppConstants.primaryAccent,
-              onPrimary: AppConstants.backgroundZen,
-              onSurface: AppConstants.textPrimary,
-            ),
-            textButtonTheme: TextButtonThemeData(
-              style: TextButton.styleFrom(
-                foregroundColor: AppConstants.primaryAccent,
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (newTime != null && newTime != initialTime) {
@@ -125,19 +108,17 @@ class _SettingsPageState extends State<SettingsPage> {
       await NotificationService.instance.scheduleDailyNotification(newTime.hour, newTime.minute);
 
       if (mounted) {
+        final colorScheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               'Hatırlatıcı saati ${newTime.format(context)} olarak ayarlandı',
-              style: const TextStyle(color: AppConstants.primaryAccent, fontWeight: FontWeight.bold),
+              style: TextStyle(color: colorScheme.onPrimary, fontWeight: FontWeight.bold),
             ),
-            backgroundColor: AppConstants.backgroundZen,
+            backgroundColor: colorScheme.primary,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppConstants.primaryAccent, width: 2),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
         );
       }
@@ -393,6 +374,50 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   
+                  const SizedBox(height: 12),
+
+                  // --- Tema (Sistem / Açık / Koyu) ---
+                  Card(
+                    elevation: 0,
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.dark_mode_outlined, color: theme.colorScheme.primary),
+                              const SizedBox(width: 16),
+                              Text(
+                                'Tema',
+                                style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<ThemeMode>(
+                              segments: const [
+                                ButtonSegment(value: ThemeMode.system, label: Text('Sistem'), icon: Icon(Icons.brightness_auto_outlined)),
+                                ButtonSegment(value: ThemeMode.light, label: Text('Açık'), icon: Icon(Icons.light_mode_outlined)),
+                                ButtonSegment(value: ThemeMode.dark, label: Text('Koyu'), icon: Icon(Icons.dark_mode_outlined)),
+                              ],
+                              selected: {context.watch<ThemeProvider>().themeMode},
+                              showSelectedIcon: false,
+                              onSelectionChanged: (selection) {
+                                HapticFeedback.selectionClick();
+                                context.read<ThemeProvider>().setThemeMode(selection.first);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   const SizedBox(height: 12),
 
                   // --- Hedef Sınav (Dinamik) ---

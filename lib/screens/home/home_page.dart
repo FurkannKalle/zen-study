@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/question_provider.dart';
+import '../../models/question_model.dart';
 import '../../core/constants.dart';
 import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
@@ -80,7 +81,7 @@ class _HomePageState extends State<HomePage> {
                 ),
 
                 if (provider.dueQuestions.isEmpty)
-                  _buildEmptyState(context)
+                  _buildEmptyState(context, hasAnyQuestion: provider.allQuestions.isNotEmpty)
                 else
                   _buildDashboardMetrics(context, provider.dueQuestions.length),
                 
@@ -135,13 +136,18 @@ class _HomePageState extends State<HomePage> {
       actions: [
         Consumer<ThemeProvider>(
           builder: (context, themeProvider, child) {
+            // Görünen temaya göre (Sistem modunda da doğru ikon gösterilir)
+            final brightness = Theme.of(context).brightness;
+            final isDark = brightness == Brightness.dark;
             return IconButton(
+              tooltip: isDark ? 'Açık temaya geç' : 'Koyu temaya geç',
               icon: Icon(
-                themeProvider.isDarkMode ? Icons.light_mode : Icons.dark_mode_outlined,
+                isDark ? Icons.light_mode : Icons.dark_mode_outlined,
                 color: Theme.of(context).colorScheme.primary,
               ),
               onPressed: () {
-                themeProvider.toggleTheme();
+                HapticFeedback.selectionClick();
+                themeProvider.toggleFrom(brightness);
               },
             );
           },
@@ -407,8 +413,7 @@ class _HomePageState extends State<HomePage> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: streakProvider.getWeeklyActivity(),
               builder: (context, snapshot) {
-                if (!snapshot.hasData) return const SizedBox();
-                final weeklyData = snapshot.data!;
+                final weeklyData = snapshot.data ?? _weeklySkeleton;
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: weeklyData.map((dayData) {
@@ -448,7 +453,7 @@ class _HomePageState extends State<HomePage> {
                         Text(
                           hasActivity ? '$count' : '-',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                           ),
@@ -491,9 +496,10 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              // onPrimary: açık temada krem, koyu temada koyu yeşil (açık yeşil zeminde beyaz okunmuyordu)
+              Text(
                 'Odaklanman gereken',
-                style: TextStyle(color: Colors.white70, fontSize: 16),
+                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8), fontSize: 16),
               ),
               const SizedBox(height: 8),
               Row(
@@ -501,10 +507,11 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   Text(
                     '$count Soru',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   ElevatedButton(
@@ -535,27 +542,64 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
+  // Haftalık veriler yüklenene kadar gösterilen yer tutucu (aynı yükseklik, aktivite yok)
+  static const List<Map<String, dynamic>> _weeklySkeleton = [
+    {'dayName': 'Pzt', 'count': 0, 'isToday': false},
+    {'dayName': 'Sal', 'count': 0, 'isToday': false},
+    {'dayName': 'Çar', 'count': 0, 'isToday': false},
+    {'dayName': 'Per', 'count': 0, 'isToday': false},
+    {'dayName': 'Cum', 'count': 0, 'isToday': false},
+    {'dayName': 'Cmt', 'count': 0, 'isToday': false},
+    {'dayName': 'Paz', 'count': 0, 'isToday': false},
+  ];
+
+  /// Bugün tekrar edilecek soru yokken: kütüphane tamamen boşsa ilk soruya yönlendirir,
+  /// değilse günün işinin bittiğini kutlar (önceden iki durumda da "ilk sorunu ekle" yazıyordu)
+  Widget _buildEmptyState(BuildContext context, {required bool hasAnyQuestion}) {
+    final colorScheme = Theme.of(context).colorScheme;
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.energy_savings_leaf_outlined, size: 80, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+              Icon(
+                hasAnyQuestion ? Icons.check_circle_outline : Icons.energy_savings_leaf_outlined,
+                size: 80,
+                color: colorScheme.primary.withValues(alpha: 0.5),
+              ),
               const SizedBox(height: 24),
               Text(
-                "Kütüphanen şu an çok huzurlu...\nİlk sorunu ekleyerek serüvene başla.",
+                hasAnyQuestion
+                    ? "Bugünlük tekrarların bitti 🎉\nYarın yeni sorular seni bekliyor olacak."
+                    : "Kütüphanen şu an çok huzurlu...\nİlk sorunu ekleyerek serüvene başla.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontStyle: FontStyle.italic,
                   fontSize: 16,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: colorScheme.onSurface.withValues(alpha: 0.7),
                   height: 1.5,
                 ),
               ),
+              if (!hasAnyQuestion) ...[
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => const AddQuestionPage()));
+                  },
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('İlk sorunu ekle', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: colorScheme.onPrimary,
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -563,7 +607,28 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildQuestionCard(BuildContext context, dynamic question) {
+  /// Son tekrardaki zorluk: aralık 1 gün = Zor, 3 = Orta, 7 = Kolay; hiç tekrar edilmediyse Yeni
+  ({String label, Color color}) _difficultyOf(Question question, BuildContext context) {
+    if (question.reviewCount == 0) {
+      return (label: 'Yeni', color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5));
+    }
+    if (question.interval <= 1) return (label: 'Zor', color: AppConstants.hardColor);
+    if (question.interval <= 3) return (label: 'Orta', color: AppConstants.mediumColor);
+    return (label: 'Kolay', color: AppConstants.easyColor);
+  }
+
+  /// Bu listedeki sorular bugün ya da daha önce tekrar edilmeliydi
+  String _dueText(Question question) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime.parse(question.nextReviewDate);
+    final lateDays = today.difference(DateTime(due.year, due.month, due.day)).inDays;
+    return lateDays <= 0 ? 'Bugün' : '$lateDays gün gecikti';
+  }
+
+  Widget _buildQuestionCard(BuildContext context, Question question) {
+    final difficulty = _difficultyOf(question, context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -578,6 +643,7 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       child: ListTile(
+        isThreeLine: true, // Alt yazı iki satır: konu + zorluk/gecikme
         contentPadding: const EdgeInsets.all(12),
         onTap: () {
           Navigator.push(
@@ -604,10 +670,34 @@ class _HomePageState extends State<HomePage> {
           question.subject,
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
         ),
-        subtitle: Text(
-          question.topic,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              question.topic,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: onSurface.withValues(alpha: 0.7)),
+            ),
+            const SizedBox(height: 6),
+            // Zorluk noktası + ne zamandır bekliyor: öğrenci önceliğini bir bakışta görsün
+            Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: difficulty.color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '${difficulty.label} · ${_dueText(question)}',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: onSurface.withValues(alpha: 0.7)),
+                ),
+              ],
+            ),
+          ],
         ),
+        trailing: Icon(Icons.chevron_right, color: onSurface.withValues(alpha: 0.4)),
       ),
     );
   }

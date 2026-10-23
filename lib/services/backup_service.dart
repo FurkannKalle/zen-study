@@ -46,7 +46,8 @@ class BackupService {
     'currentStreak',
     'lastLoginDate',
     'dailyReviews',
-    'isDarkMode',
+    'themeMode',
+    'isDarkMode', // eski sürümlerin tema anahtarı (eski yedeklerle uyum için)
     'notifications_enabled',
     'notification_hour',
     'notification_minute',

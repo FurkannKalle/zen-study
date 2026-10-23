@@ -11,6 +11,7 @@ import '../../widgets/full_screen_image_viewer.dart';
 import '../../services/pdf_service.dart';
 import '../../services/stats_service.dart';
 import 'pdf_reorder_page.dart';
+import '../add_question/add_question_page.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AllQuestionsPage extends StatefulWidget {
@@ -110,6 +111,21 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       "Henüz hiçbir soru eklemediniz.",
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 16),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(context, MaterialPageRoute(builder: (context) => const AddQuestionPage()));
+                      },
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: const Text('İlk sorunu ekle', style: TextStyle(fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                      ),
                     ),
                   ],
                 ),
@@ -292,7 +308,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Çözüm için boşluk bırak', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        subtitle: const Text('Sorunun altına işlem yapabilmen için soluk çizgili bir alan ekler.', style: TextStyle(fontSize: 11)),
+                        subtitle: const Text('Sorunun altına işlem yapabilmen için soluk çizgili bir alan ekler.', style: TextStyle(fontSize: 12)),
                         value: leaveSpaceForSolution,
                         activeThumbColor: Theme.of(context).colorScheme.primary,
                         onChanged: (bool value) {
@@ -391,6 +407,17 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
           _isSelectionMode = false;
           _selectedQuestions.clear();
         });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Denemen hazır 🎉 ${finalQuestions.length} soruluk PDF oluşturuldu.',
+              style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        );
       }
     } catch (e, stack) {
       Sentry.captureException(e, stackTrace: stack);
@@ -407,6 +434,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
   }
 
   void _toggleSelection(Question question) {
+    HapticFeedback.selectionClick();
     setState(() {
       if (_selectedQuestions.contains(question)) {
         _selectedQuestions.remove(question);
@@ -425,6 +453,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     return GestureDetector(
       onLongPress: () {
         if (!_isSelectionMode) {
+          HapticFeedback.mediumImpact();
           setState(() {
             _isSelectionMode = true;
             _selectedQuestions.add(question);
@@ -438,11 +467,12 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
           _showFullScreenImage(context, question);
         }
       },
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: isSelected 
+          border: isSelected  
               ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3)
               : null,
           boxShadow: [
@@ -474,17 +504,28 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                           errorBuilder: (context, error, stackTrace) => Icon(Icons.broken_image, color: Theme.of(context).colorScheme.secondary),
                         ),
                       ),
-                      if (isSelected)
-                        Container(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                          child: Align(
-                            alignment: Alignment.topRight,
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Icon(Icons.check_circle, color: Theme.of(context).scaffoldBackgroundColor, size: 28),
+                      // Seçim katmanı: anında belirmek yerine kısa bir solma + büyüme ile gelir
+                      IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: isSelected ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 150),
+                          child: Container(
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8.0),
+                                child: AnimatedScale(
+                                  scale: isSelected ? 1.0 : 0.6,
+                                  duration: const Duration(milliseconds: 150),
+                                  curve: Curves.easeOutBack,
+                                  child: Icon(Icons.check_circle, color: Theme.of(context).scaffoldBackgroundColor, size: 28),
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -519,13 +560,13 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       // Tarih Zaman Damgası
                       Row(
                         children: [
-                          Icon(Icons.access_time, size: 10, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)),
+                          Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65)),
                           const SizedBox(width: 4),
                           Text(
                             DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
                             style: TextStyle(
-                              fontSize: 10,
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
                             ),
                           ),
                         ],
@@ -537,21 +578,51 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                 ),
               ],
             ),
-            // Güvenli Silme İkonu (Sağ üst - Seçim modunda değilse)
+            // Kart menüsü (Sağ üst - seçim modunda değilse). Önceki ~30px silme düğmesi yanlışlıkla
+            // basılmaya çok açıktı; silme artık menüde ve "Geri Al" SnackBar'ı korunuyor.
             if (!_isSelectionMode)
               Positioned(
-                top: 4,
-                right: 4,
-                child: InkWell(
-                  onTap: () => _handleSoftDelete(context, question),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
+                top: 0,
+                right: 0,
+                child: PopupMenuButton<String>(
+                  tooltip: 'Soru seçenekleri',
+                  icon: Container(
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       color: Theme.of(context).cardColor.withValues(alpha: 0.85),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.close, size: 18, color: Theme.of(context).colorScheme.error),
+                    child: Icon(Icons.more_vert, size: 20, color: Theme.of(context).colorScheme.onSurface),
                   ),
+                  onSelected: (value) {
+                    if (value == 'select') {
+                      HapticFeedback.mediumImpact();
+                      setState(() {
+                        _isSelectionMode = true;
+                        _selectedQuestions.add(question);
+                      });
+                    } else if (value == 'delete') {
+                      _handleSoftDelete(context, question);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'select',
+                      child: ListTile(
+                        leading: Icon(Icons.check_circle_outline),
+                        title: Text('Seç'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: ListTile(
+                        leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+                        title: Text('Sil', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             // Soru Kategorisi Rozeti (Etiket/Pill)
@@ -576,7 +647,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       Text(
                         question.category!,
                         style: TextStyle(
-                          fontSize: 10, 
+                          fontSize: 12,
                           color: Theme.of(context).scaffoldBackgroundColor, 
                           fontWeight: FontWeight.bold
                         ),
@@ -606,7 +677,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     
     if (diff <= 0) {
       text = "Bugün";
-      color = AppConstants.hardColor; // Terracotta / Kiremit (Silme but. gibi uyarı rengi sabit kalabilir)
+      color = Theme.of(context).colorScheme.error; // Terakota: temaya göre okunur koyuluk
     } else if (diff == 1) {
       text = "Yarın";
       color = Theme.of(context).colorScheme.secondary; // Adaçayı Yeşili dengi
@@ -621,7 +692,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
         const SizedBox(width: 4),
         Text(
           text,
-          style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.bold),
         ),
       ],
     );

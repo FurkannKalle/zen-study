@@ -35,11 +35,11 @@ class _MainLayoutState extends State<MainLayout> {
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
+        title: Text(
           "Serüvene Ara mı Veriyorsun? 🍃",
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: Color(0xFF2E5C40), // Koyu Orman Yeşili
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
         content: const Text(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-import '../../core/constants.dart';
 import 'exam_selection_page.dart';
 
 class OnboardingPage extends StatefulWidget {
@@ -57,9 +56,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Tema moduna göre arka plan (Light: krem, Dark: Surface/Antrasit uyumu)
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor = isDark ? Theme.of(context).colorScheme.surface : AppConstants.backgroundZen;
+    // Tüm renkler temadan: koyu modda da okunur kontrast (önceden sabit koyu yeşil koyu zeminde kayboluyordu)
+    final colorScheme = Theme.of(context).colorScheme;
+    final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -91,7 +90,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           child: Icon(
                             _onboardingData[index]['icon'],
                             size: 100,
-                            color: AppConstants.primaryAccent, // Orman Yeşili
+                            color: colorScheme.primary,
                           ),
                         ),
                         const SizedBox(height: 48),
@@ -152,7 +151,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     controller: _pageController,
                     count: _onboardingData.length,
                     effect: ExpandingDotsEffect(
-                      activeDotColor: AppConstants.primaryAccent,
+                      activeDotColor: colorScheme.primary,
                       dotColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
                       dotHeight: 8,
                       dotWidth: 8,
@@ -165,7 +164,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       ? ElevatedButton(
                           onPressed: _completeOnboarding,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppConstants.primaryAccent,
+                            backgroundColor: colorScheme.primary,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(24),
                             ),
@@ -174,7 +173,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           child: Text(
                             "Başla",
                             style: TextStyle(
-                              color: AppConstants.backgroundZen,
+                              color: colorScheme.onPrimary,
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
                             ),
@@ -182,12 +181,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         )
                       : TextButton.icon(
                           onPressed: _nextPage,
-                          icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppConstants.primaryAccent),
-                          label: const Text(
+                          icon: Icon(Icons.arrow_forward_ios, size: 16, color: colorScheme.primary),
+                          label: Text(
                             "İleri",
                             style: TextStyle(
                               fontSize: 16,
-                              color: AppConstants.primaryAccent,
+                              color: colorScheme.primary,
                               fontWeight: FontWeight.bold,
                             ),
                           ),

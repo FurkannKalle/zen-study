@@ -59,7 +59,7 @@ class AppConstants {
     '"Telaş etmek hiçbir şeyi hızlandırmaz. Sakin ol ve sadece sıradaki adıma odaklan." - Zen Felsefesi',
     '"Bugün yapacağın küçük bir çalışma, yarınki büyük bir başarının temelidir." - Seneca',
     '"Unutma; bugün, dünün endişe ettiği yarındır. Odaklan ve anı yaşa." - Stoacı Metin',
-    '"Bizi kortukan şeylerin büyük bir kısmı sadece kendi zihnimizdedir." - Seneca',
+    '"Bizi korkutan şeylerin büyük bir kısmı sadece kendi zihnimizdedir." - Seneca',
     '"Bir hedefe doğru ilerleyen karınca bile, sabit duran aslandan daha çok mesafe kat eder." - Doğu Atasözü',
     '"Dış dünyadaki gürültüyü kapat. En güçlü silahın sarsılmaz odaklanmandır." - Marcus Aurelius',
     '"Her gün kendine bir görev ver ve o küçük adımı inançla at." - Epiktetos',

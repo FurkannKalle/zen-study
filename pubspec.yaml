@@ -94,10 +94,15 @@ flutter_launcher_icons:
   remove_alpha_ios: true
 
 # AÇILIŞ EKRANI AYARLARI (Geniş boşluklu görseli kullanır)
+# Koyu mod: Gece Ormanı zemini (gece açılışta beyaz ekran parlaması olmasın); logo saydam kenarlı, aynısı kullanılır
 flutter_native_splash:
   color: "#F4F1EA"
+  color_dark: "#0F1F16"
   image: "assets/splash_logo.png"
+  image_dark: "assets/splash_logo.png"
   fullscreen: true
   android_12:
     image: "assets/splash_logo.png"
     color: "#F4F1EA"
+    image_dark: "assets/splash_logo.png"
+    color_dark: "#0F1F16"

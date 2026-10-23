@@ -9,6 +9,7 @@ import 'providers/question_provider.dart';
 import 'screens/onboarding/exam_selection_page.dart';
 import 'screens/onboarding/onboarding_page.dart';
 import 'screens/main_layout.dart';
+import 'screens/splash/zen_intro_page.dart';
 import 'package:home_widget/home_widget.dart';
 import 'services/notification_service.dart';
 import 'providers/theme_provider.dart';
@@ -35,10 +36,12 @@ Future<void> _startApp() async {
   // Açılış adımlarından biri başarısız olsa bile uygulama varsayılanlarla açılır
   String? initialExam;
   bool isFirstTime = true;
+  String? lastWelcomeDay;
   try {
     final prefs = await SharedPreferences.getInstance();
     initialExam = prefs.getString('selectedExam');
     isFirstTime = prefs.getBool('isFirstTime') ?? true;
+    lastWelcomeDay = prefs.getString(kLastWelcomeDatePref);
   } catch (e, stack) {
     Sentry.captureException(e, stackTrace: stack);
   }
@@ -74,6 +77,11 @@ Future<void> _startApp() async {
         initialExam: initialExam,
         isFirstTime: isFirstTime,
         launchedFromWidget: launchedFromWidget,
+        // Günün ilk açılışı; widget'tan hızlı açılışta ve ilk kurulum akışında gösterilmez
+        showDailyWelcome: !isFirstTime &&
+            initialExam != null &&
+            !launchedFromWidget &&
+            shouldShowDailyWelcome(lastWelcomeDay, DateTime.now()),
       ),
     ),
   );
@@ -83,11 +91,13 @@ class SoruTakipApp extends StatelessWidget {
   final String? initialExam;
   final bool isFirstTime;
   final bool launchedFromWidget;
+  final bool showDailyWelcome;
   const SoruTakipApp({
-    super.key, 
-    this.initialExam, 
+    super.key,
+    this.initialExam,
     required this.isFirstTime,
     this.launchedFromWidget = false,
+    this.showDailyWelcome = false,
   });
 
   @override
@@ -99,7 +109,7 @@ class SoruTakipApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: themeProvider.lightTheme,
           darkTheme: themeProvider.darkTheme,
-          themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          themeMode: themeProvider.themeMode,
           locale: const Locale('tr', 'TR'),
           supportedLocales: const [
             Locale('tr', 'TR'),
@@ -109,9 +119,13 @@ class SoruTakipApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: isFirstTime 
-                ? const OnboardingPage() 
+          // Her açılışta kısa "Nefes" animasyonu, ardından asıl ekran
+          home: ZenIntroPage(
+            showDailyWelcome: showDailyWelcome,
+            next: isFirstTime
+                ? const OnboardingPage()
                 : (initialExam == null ? const ExamSelectionPage() : MainLayout(initialIndex: launchedFromWidget ? 1 : 0)),
+          ),
         );
       },
     );
