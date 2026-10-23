@@ -58,7 +58,7 @@ class BackupService {
     'isLearned', 'createdAt', 'interval', 'easeFactor', 'reviewCount',
   ];
 
-  static const String _invalidFileMessage = 'Seçilen dosya geçerli bir Zen Study yedeği değil.';
+  static const String _invalidFileMessage = 'Seçilen dosya geçerli bir Zen Studyo yedeği değil.';
 
   static String _fileName(String path) => path.split('/').last.split('\\').last;
 
@@ -95,7 +95,7 @@ class BackupService {
     };
 
     final date = DateTime.now().toIso8601String().substring(0, 10);
-    final zipPath = p.join(tempDir.path, 'zen_study_yedek_$date.zip');
+    final zipPath = p.join(tempDir.path, 'zen_studyo_yedek_$date.zip');
 
     await _writeArchiveInBackground(zipPath, manifest, questions, prefsMap, imagePaths);
     return File(zipPath);

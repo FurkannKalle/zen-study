@@ -211,7 +211,7 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       await SharePlus.instance.share(ShareParams(
         files: [XFile(backupFile.path)],
-        subject: 'Zen Study yedeği',
+        subject: 'Zen Studyo yedeği',
         sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
       ));
     } catch (e, stack) {
@@ -305,7 +305,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 16),
             // App Name
             Text(
-              'Zen Study',
+              'Zen Studyo',
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: theme.colorScheme.onSurface,

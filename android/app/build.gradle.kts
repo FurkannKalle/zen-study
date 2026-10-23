@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "com.zenstudy.app"
+    namespace = "com.zenstudyo.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.zenstudy.app"
+        applicationId = "com.zenstudyo.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
