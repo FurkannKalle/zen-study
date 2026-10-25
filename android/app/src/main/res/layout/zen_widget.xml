@@ -27,8 +27,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Seri Hesaplanıyor..."
-            android:textColor="#1A3626"
+            android:text="Seri hesaplanıyor…"
+            android:textColor="@color/widget_text"
             android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -60,7 +60,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -69,7 +69,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Pzt"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -87,7 +87,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -96,7 +96,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Sal"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -114,7 +114,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -123,7 +123,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Çar"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -141,7 +141,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -150,7 +150,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Per"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -168,7 +168,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -177,7 +177,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Cum"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -195,7 +195,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -204,7 +204,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Cmt"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -222,7 +222,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="-"
-                android:textColor="#1A3626"
+                android:textColor="@color/widget_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
                 
@@ -231,7 +231,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Paz"
-                android:textColor="#7A8B80"
+                android:textColor="@color/widget_day_label"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>

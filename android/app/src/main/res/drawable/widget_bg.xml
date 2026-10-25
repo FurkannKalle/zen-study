@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Renkler colors.xml'den: telefon koyu moddayken values-night karşılıkları kullanılır -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#F4F1EA" />
+    <solid android:color="@color/widget_background" />
     <corners android:radius="20dp" />
-    <stroke android:width="2dp" android:color="#1A3626" />
+    <stroke android:width="2dp" android:color="@color/widget_stroke" />
 </shape>

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../services/notification_service.dart';
 
 class StreakProvider with ChangeNotifier {
   int _currentStreak = 0;
@@ -64,6 +65,15 @@ class StreakProvider with ChangeNotifier {
     await prefs.setString('dailyReviews', json.encode(dailyReviews));
     notifyListeners();
     await _updateHomeWidget(); // Widget'taki bugünkü sayı hemen güncellensin
+
+    // Günün ilk tekrarı: "Bugün henüz soru çözmedin" hatırlatıcısı bugün çalmasın, yarına kaysın
+    if (dailyReviews[todayDate] == 1) {
+      try {
+        await NotificationService.instance.reschedule();
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
+      }
+    }
   }
 
   // Bozuk/okunamayan kayıtta uygulamayı çökertmek yerine boş geçmişle devam et
