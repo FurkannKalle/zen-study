@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran widget'ı renkleri (koyu tema: uygulamadaki "Gece Ormanı" paleti) -->
+<resources>
+    <color name="widget_background">#17301F</color>
+    <color name="widget_stroke">#3A5444</color>
+    <color name="widget_text">#E4DFD3</color>
+    <color name="widget_day_active">#8FC1A9</color>
+    <color name="widget_day_label">#9AA89F</color>
+    <color name="widget_inactive">#5E7166</color>
+</resources>

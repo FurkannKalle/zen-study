@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
 import 'home/home_page.dart';
 import 'home/focus_page.dart';
 import 'home/stats_page.dart';
@@ -15,11 +17,32 @@ class MainLayout extends StatefulWidget {
 
 class _MainLayoutState extends State<MainLayout> {
   late int _selectedIndex;
+  StreamSubscription<Uri?>? _widgetClicks;
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
+    // Uygulama zaten açıkken (arka planda) ana ekran widget'ına dokunulursa da Zen Odak açılsın.
+    // Soğuk açılış main.dart'taki initiallyLaunchedFromHomeWidget ile ele alınıyor.
+    try {
+      _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetClicked, onError: (_) {});
+    } catch (_) {
+      // Eklentinin olmadığı ortamlarda (ör. testler) widget dinlenmez
+    }
+  }
+
+  @override
+  void dispose() {
+    _widgetClicks?.cancel();
+    super.dispose();
+  }
+
+  void _onWidgetClicked(Uri? uri) {
+    if (!mounted || uri?.toString() != 'zen://focus') return;
+    // Üstte açık bir sayfa (ör. soru ekleme) varsa önce ana düzene dön
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _selectedIndex = 1);
   }
 
   final List<Widget> _pages = const [

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -6,6 +7,16 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
+
+/// Günlük hatırlatıcının ilk çalacağı an. Seçilen saat bugün geçtiyse ya da öğrenci bugün zaten
+/// soru çözdüyse yarına kayar; sonrasında bildirim her gün aynı saatte tekrarlanır.
+DateTime firstReminderTime(DateTime now, int hour, int minute, {required bool studiedToday}) {
+  final today = DateTime(now.year, now.month, now.day, hour, minute);
+  if (studiedToday || !today.isAfter(now)) {
+    return DateTime(now.year, now.month, now.day + 1, hour, minute);
+  }
+  return today;
+}
 
 class NotificationService {
   static final NotificationService instance = NotificationService._();
@@ -75,6 +86,25 @@ class NotificationService {
     await _notificationsPlugin.cancelAll();
   }
 
+  /// Kayıtlı saatle hatırlatıcıyı yeniden kurar (ör. günün ilk tekrarından sonra bugünkü bildirimi atlamak için)
+  Future<void> reschedule() async {
+    final time = await getNotificationTime();
+    await scheduleDailyNotification(time.hour, time.minute);
+  }
+
+  // Bugün en az bir soru tekrar edildi mi? (StreakProvider'ın 'dailyReviews' kaydı)
+  bool _studiedToday(SharedPreferences prefs, DateTime now) {
+    final raw = prefs.getString('dailyReviews');
+    if (raw == null) return false;
+    try {
+      final today = DateTime(now.year, now.month, now.day).toIso8601String().substring(0, 10);
+      final count = (jsonDecode(raw) as Map)[today];
+      return count is int && count > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // Günlük Seri (Streak) koruyucu sabit bildirim
   Future<void> scheduleDailyNotification(int hour, int minute) async {
     // 1. Önce eski bildirimleri temizle
@@ -84,14 +114,11 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     if (!(prefs.getBool('notifications_enabled') ?? true)) return;
 
-    // 2. Bugün seçilen saati belirle
+    // 2. İlk çalma zamanı: saat geçtiyse ya da bugün zaten soru çözüldüyse yarın
+    // (bildirim "Bugün henüz soru çözmedin" diyor; çalışan öğrenciye yanlış söylemesin)
     final now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime scheduledDate = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
-
-    // Eğer bugün bu saat çoktan geçmişse, bir sonraki güne ayarla
-    if (scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-    }
+    final first = firstReminderTime(now, hour, minute, studiedToday: _studiedToday(prefs, now));
+    final scheduledDate = tz.TZDateTime(tz.local, first.year, first.month, first.day, first.hour, first.minute);
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
       'daily_study_reminder',

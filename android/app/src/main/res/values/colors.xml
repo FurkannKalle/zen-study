@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran widget'ı renkleri (açık tema). Koyu karşılıkları values-night/colors.xml içinde. -->
+<resources>
+    <color name="widget_background">#F4F1EA</color>
+    <color name="widget_stroke">#1A3626</color>
+    <color name="widget_text">#1A3626</color>
+    <color name="widget_day_active">#2E5C40</color>
+    <color name="widget_day_label">#7A8B80</color>
+    <color name="widget_inactive">#A0AAB2</color>
+</resources>
