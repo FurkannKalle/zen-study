@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
+import '../services/notification_service.dart';
 import 'home/home_page.dart';
 import 'home/focus_page.dart';
 import 'home/stats_page.dart';
@@ -18,11 +19,14 @@ class MainLayout extends StatefulWidget {
 class _MainLayoutState extends State<MainLayout> {
   late int _selectedIndex;
   StreamSubscription<Uri?>? _widgetClicks;
+  StreamSubscription<void>? _focusNotificationTaps;
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
+    // Kilit ekranındaki odak sayacına / "Seans tamamlandı" bildirimine dokunulunca da Zen Odak açılsın
+    _focusNotificationTaps = NotificationService.instance.focusTaps.listen((_) => _openFocusTab());
     // Uygulama zaten açıkken (arka planda) ana ekran widget'ına dokunulursa da Zen Odak açılsın.
     // Soğuk açılış main.dart'taki initiallyLaunchedFromHomeWidget ile ele alınıyor.
     try {
@@ -35,11 +39,17 @@ class _MainLayoutState extends State<MainLayout> {
   @override
   void dispose() {
     _widgetClicks?.cancel();
+    _focusNotificationTaps?.cancel();
     super.dispose();
   }
 
   void _onWidgetClicked(Uri? uri) {
-    if (!mounted || uri?.toString() != 'zen://focus') return;
+    if (uri?.toString() != 'zen://focus') return;
+    _openFocusTab();
+  }
+
+  void _openFocusTab() {
+    if (!mounted) return;
     // Üstte açık bir sayfa (ör. soru ekleme) varsa önce ana düzene dön
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() => _selectedIndex = 1);

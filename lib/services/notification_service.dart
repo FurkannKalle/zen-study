@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -23,6 +24,32 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
 
   NotificationService._();
+
+  // Bildirim kimlikleri: her biri yalnızca kendi kimliğiyle iptal edilir (cancelAll kullanılmaz)
+  static const int _dailyReminderId = 0;
+  static const int _focusTimerId = 100; // kilit ekranındaki geri sayım
+  static const int _focusDoneId = 101; // seans/mola bitti
+
+  /// Odak bildirimlerinin yükü: dokununca uygulama Odak sekmesinde açılır
+  static const String focusPayload = 'focus';
+
+  final StreamController<void> _focusTaps = StreamController<void>.broadcast();
+
+  /// Uygulama açıkken (arka planda) odak bildirimine dokunuldu; MainLayout Odak sekmesine geçer.
+  /// Soğuk açılış main.dart'ta [launchedFromFocusNotification] ile ele alınır.
+  Stream<void> get focusTaps => _focusTaps.stream;
+
+  /// Uygulama bir odak bildirimine dokunularak mı açıldı
+  Future<bool> launchedFromFocusNotification() async {
+    try {
+      final details = await _notificationsPlugin.getNotificationAppLaunchDetails();
+      return (details?.didNotificationLaunchApp ?? false) &&
+          details?.notificationResponse?.payload == focusPayload;
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      return false;
+    }
+  }
 
   Future<void> init() async {
     tz.initializeTimeZones();
@@ -51,6 +78,9 @@ class NotificationService {
 
     await _notificationsPlugin.initialize(
       settings: initSettings,
+      onDidReceiveNotificationResponse: (response) {
+        if (response.payload == focusPayload) _focusTaps.add(null);
+      },
     );
   }
 
@@ -98,8 +128,9 @@ class NotificationService {
     await prefs.setInt('notification_minute', time.minute);
   }
 
-  Future<void> cancelAllNotifications() async {
-    await _notificationsPlugin.cancelAll();
+  /// Yalnızca günlük hatırlatıcıyı kaldırır (odak sayacı bildirimlerine dokunmaz)
+  Future<void> cancelDailyReminder() async {
+    await _notificationsPlugin.cancel(id: _dailyReminderId);
   }
 
   /// Kayıtlı saatle hatırlatıcıyı yeniden kurar (ör. günün ilk tekrarından sonra bugünkü bildirimi atlamak için)
@@ -121,10 +152,99 @@ class NotificationService {
     }
   }
 
+  // --- ODAK SAYACI (yalnızca Android) ---
+
+  /// Kilit ekranında ve bildirim panelinde kalan süre + bitişte sesli bildirim.
+  /// Geri sayımı Android'in kronometresi yapar, uygulama uyusa da süre doğru kalır;
+  /// sayaç bildirimi bitiş anında kendiliğinden kalkar ([AndroidNotificationDetails.timeoutAfter]).
+  /// Bitiş bildirimi zamanlanmış bildirimdir: ekran uzun süre kapalıysa Android biraz geciktirebilir.
+  Future<void> showFocusTimer({
+    required DateTime endsAt,
+    required bool isBreak,
+    required int minutes,
+    String? subject,
+  }) async {
+    if (!Platform.isAndroid) return;
+    final remaining = endsAt.difference(DateTime.now());
+    if (remaining <= Duration.zero) return;
+    try {
+      // Kanal önceliği "varsayılan" olmalı: düşük öncelikli ("sessiz") bildirimleri Android varsayılan
+      // ayarla kilit ekranında gizliyor. Ses ve titreşim kanalda kapalı, bildirim de sessiz gönderilir.
+      // (Kanal önceliği sonradan değiştirilemediği için düşük öncelikli ilk deneme kanalı 'focus_timer'
+      // yerine yeni kimlik kullanılıyor.)
+      final timer = AndroidNotificationDetails(
+        'focus_countdown',
+        'Odak sayacı',
+        channelDescription: 'Odak seansı ve mola sürerken kalan süreyi kilit ekranında gösterir',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        playSound: false,
+        enableVibration: false,
+        ongoing: true,
+        autoCancel: false,
+        onlyAlertOnce: true,
+        silent: true,
+        showWhen: true,
+        when: endsAt.millisecondsSinceEpoch,
+        usesChronometer: true,
+        chronometerCountDown: true,
+        timeoutAfter: remaining.inMilliseconds,
+        visibility: NotificationVisibility.public,
+        category: AndroidNotificationCategory.stopwatch,
+        icon: '@mipmap/ic_launcher',
+      );
+      await _notificationsPlugin.show(
+        id: _focusTimerId,
+        title: isBreak ? 'Mola' : 'Odaklanma sürüyor',
+        body: isBreak
+            ? '5 dakikalık mola'
+            : (subject != null ? '$subject · $minutes dakikalık seans' : '$minutes dakikalık seans'),
+        notificationDetails: NotificationDetails(android: timer),
+        payload: focusPayload,
+      );
+
+      const done = AndroidNotificationDetails(
+        'focus_done',
+        'Odak seansı bitişi',
+        channelDescription: 'Odak seansı ya da mola bittiğinde haber verir',
+        importance: Importance.high,
+        priority: Priority.high,
+        visibility: NotificationVisibility.public,
+        icon: '@mipmap/ic_launcher',
+      );
+      await _notificationsPlugin.zonedSchedule(
+        id: _focusDoneId,
+        title: isBreak ? 'Mola bitti' : 'Seans tamamlandı',
+        body: isBreak
+            ? 'Hazır olduğunda yeni bir seansa başlayabilirsin.'
+            : 'Ormanına bir ağaç eklendi. Şimdi 5 dakika mola verebilirsin.',
+        scheduledDate: tz.TZDateTime.from(endsAt, tz.local),
+        notificationDetails: const NotificationDetails(android: done),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: focusPayload,
+      );
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
+  }
+
+  /// Sayaç bildirimini kaldırır. [keepDoneAlert]: seans uygulama arka plandayken bittiyse
+  /// "Seans tamamlandı" bildirimi kalsın (kullanıcı ekrana bakmıyor).
+  Future<void> cancelFocusTimer({bool keepDoneAlert = false}) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _notificationsPlugin.cancel(id: _focusTimerId);
+      if (!keepDoneAlert) await _notificationsPlugin.cancel(id: _focusDoneId);
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
+  }
+
   // Günlük Seri (Streak) koruyucu sabit bildirim
   Future<void> scheduleDailyNotification(int hour, int minute) async {
-    // 1. Önce eski bildirimleri temizle
-    await _notificationsPlugin.cancelAll();
+    // 1. Önce eski hatırlatıcıyı kaldır. cancelAll kullanılmaz: tekrar/silme sonrası yeniden kurulurken
+    // çalışan odak seansının kilit ekranı sayacını da silerdi.
+    await _notificationsPlugin.cancel(id: _dailyReminderId);
 
     // Kullanıcı ayarlardan hatırlatıcıyı kapattıysa (soru yükleme/tekrar/silme sonrası) yeniden kurma
     final prefs = await SharedPreferences.getInstance();
@@ -149,7 +269,7 @@ class NotificationService {
     const NotificationDetails details = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
     await _notificationsPlugin.zonedSchedule(
-      id: 0,
+      id: _dailyReminderId,
       title: 'Bugünkü tekrarın seni bekliyor',
       body: 'Serini sürdürmek için birkaç soruya göz at.',
       scheduledDate: scheduledDate,

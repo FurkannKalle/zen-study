@@ -52,8 +52,14 @@ class StatsService extends ChangeNotifier {
   static final StatsService instance = StatsService._internal();
 
   StatsService._internal() {
-    _loadSessions();
+    _loading = _loadSessions();
   }
+
+  late Future<void> _loading;
+
+  /// Kayıtlı geçmiş okunana kadar bekler. Açılışta seans eklenecekse (ör. ekran kilitliyken biten
+  /// odak seansı) önce bu beklenmeli; yoksa boş listeye eklenip kaydedilen seans geçmişi silerdi.
+  Future<void> ensureLoaded() => _loading;
 
   static const String _statsPrefKey = 'focus_sessions_history';
   static const String _pdfCountKey = 'generated_pdf_count';
@@ -242,17 +248,20 @@ class StatsService extends ChangeNotifier {
     }
   }
 
-  void addSession(int minutes, String? subject, bool isSuccess) {
+  /// [at]: seansın gerçekte bittiği an (uygulama arka plandayken bitip sonra işlenen seans
+  /// takvimde doğru güne yazılsın); verilmezse şimdi
+  void addSession(int minutes, String? subject, bool isSuccess, {DateTime? at}) {
     if (minutes <= 0) return;
 
     final newSession = FocusSession(
-      date: DateTime.now(),
+      date: at ?? DateTime.now(),
       durationMinutes: minutes,
       subject: subject,
       isSuccess: isSuccess,
     );
 
     _sessions.insert(0, newSession);
+    _sessions.sort((a, b) => b.date.compareTo(a.date)); // geçmiş tarihli seans da sırasına girsin
     _saveSessions();
     notifyListeners();
   }

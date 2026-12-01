@@ -12,6 +12,7 @@ import 'screens/main_layout.dart';
 import 'screens/splash/zen_intro_page.dart';
 import 'package:home_widget/home_widget.dart';
 import 'services/notification_service.dart';
+import 'services/focus_service.dart';
 import 'providers/theme_provider.dart';
 import 'providers/streak_provider.dart';
 
@@ -60,6 +61,7 @@ Future<void> _startApp() async {
     Sentry.captureException(e, stackTrace: stack);
   }
 
+  // Widget'tan ya da odak sayacı bildiriminden açıldıysa doğrudan Zen Odak sekmesi
   bool launchedFromWidget = false;
   try {
     await HomeWidget.setAppGroupId('group.zen');
@@ -68,6 +70,13 @@ Future<void> _startApp() async {
   } catch (e, stack) {
     Sentry.captureException(e, stackTrace: stack);
   }
+  if (!launchedFromWidget) {
+    launchedFromWidget = await NotificationService.instance.launchedFromFocusNotification();
+  }
+
+  // Ekran kilitliyken uygulama kapandıysa yarım kalan odak seansı hemen geri yüklensin
+  // (servis ilk erişimde kayıtlı seansı okur; Odak sekmesi açılmasını beklemesin)
+  FocusService.instance;
 
   runApp(
     MultiProvider(
