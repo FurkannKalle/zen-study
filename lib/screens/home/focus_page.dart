@@ -175,8 +175,12 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
       'sessiz': ('Sessiz', Icons.volume_off_outlined),
       'yagmur': ('Yağmur', Icons.water_drop_outlined),
       'orman': ('Orman', Icons.forest_outlined),
+      'deniz': ('Deniz', Icons.waves),
       'somine': ('Şömine', Icons.fireplace_outlined),
+      'kafe': ('Kafe', Icons.local_cafe_outlined),
+      'beyaz_gurultu': ('Beyaz gürültü', Icons.graphic_eq),
     };
+    // Kaynaklar ve lisanslar: assets/SES_KAYNAKLARI.md (yeni ses eklerken oraya da yaz)
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
