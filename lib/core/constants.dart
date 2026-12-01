@@ -1,5 +1,19 @@
 import 'package:flutter/material.dart';
 
+/// Sınava kalan tam takvim günü (sınav günü 0; geçmişse ya da tarih yoksa null)
+int? daysUntil(DateTime? examDate, DateTime now) {
+  if (examDate == null) return null;
+  final today = DateTime(now.year, now.month, now.day);
+  final exam = DateTime(examDate.year, examDate.month, examDate.day);
+  final days = exam.difference(today).inDays;
+  return days < 0 ? null : days;
+}
+
+/// Geri sayım metni: "YKS sınavına"; "Diğer" için yalnızca "Sınavına" ("Diğer sınavına" garip okunur).
+/// Sınav adına ek getirilmez ("YKS'ye" / "TUS'a" ayrımı gerekmesin).
+String examCountdownLabel(String? exam) =>
+    exam == null || exam == 'Diğer' ? 'Sınavına' : '$exam sınavına';
+
 class AppConstants {
   static const String appName = 'Zen Studyo';
 
@@ -40,7 +54,8 @@ class AppConstants {
   
   // 2027 sınav tarihleri: ÖSYM 2027 takvimi (28.10.2026) ve MEB 2027 takvimi (LGS, 30.10.2026).
   // Birden çok oturumu olan sınavlarda ilk oturum yazılı. Her yıl yeni takvimle güncellenmeli;
-  // tarih geçince geri sayım gizlenir.
+  // tarih geçince geri sayım gizlenir. "Diğer" için tarihi kullanıcı seçer
+  // (QuestionProvider.examDate / customExamDate).
   static final Map<String, DateTime?> examDates = {
     'YKS': DateTime(2027, 6, 19), // TYT; AYT/YDT 20 Haziran
     'LGS': DateTime(2027, 6, 13),

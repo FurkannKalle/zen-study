@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/exam_date_picker.dart';
 import '../../services/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
@@ -276,10 +278,68 @@ class _SettingsPageState extends State<SettingsPage> {
     _showSnack(message);
   }
 
+  /// Hedef sınav; "Diğer" seçiliyse altında kullanıcının kendi sınav tarihi
+  Widget _buildExamCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final provider = context.watch<QuestionProvider>();
+    final exam = provider.selectedExam;
+    final customDate = provider.customExamDate;
+    final titleStyle = TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface);
+
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(Icons.history_edu, color: theme.colorScheme.primary),
+            title: Text('Hedef Sınav', style: titleStyle),
+            subtitle: Text(exam != null ? 'Seçili: $exam' : 'Seçilmedi'),
+            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ExamSelectionPage()),
+              );
+            },
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+          if (exam == 'Diğer') ...[
+            Divider(height: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+            ListTile(
+              leading: Icon(Icons.event_outlined, color: theme.colorScheme.primary),
+              title: Text('Sınav Tarihi', style: titleStyle),
+              subtitle: Text(
+                customDate != null ? DateFormat('dd.MM.yyyy').format(customDate) : 'Geri sayım için sınav tarihini seç.',
+              ),
+              trailing: customDate != null
+                  ? IconButton(
+                      tooltip: 'Tarihi kaldır',
+                      icon: const Icon(Icons.close, color: Colors.grey),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        provider.saveCustomExamDate(null);
+                      },
+                    )
+                  : const Icon(Icons.chevron_right, color: Colors.grey),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                pickCustomExamDate(context);
+              },
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
@@ -374,12 +434,16 @@ class _SettingsPageState extends State<SettingsPage> {
                                 children: [
                                   Icon(Icons.access_time_filled, size: 16, color: theme.colorScheme.primary.withValues(alpha: 0.7)),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    'Hatırlatma saati: ${_notificationTime!.format(context)} · Değiştir',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.primary,
+                                  // Büyük yazı boyutunda dar ekranda taşmasın, alt satıra geçsin
+                                  Flexible(
+                                    child: Text(
+                                      'Hatırlatma saati: ${_notificationTime!.format(context)} · Değiştir',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.colorScheme.primary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -438,35 +502,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 12),
 
                   // --- Hedef Sınav (Dinamik) ---
-                  Card(
-                    elevation: 0,
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    child: ListTile(
-                      leading: Icon(Icons.history_edu, color: theme.colorScheme.primary),
-                      title: Text(
-                        'Hedef Sınav',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      subtitle: Text(
-                        context.watch<QuestionProvider>().selectedExam != null 
-                            ? 'Seçili: ${context.watch<QuestionProvider>().selectedExam}' 
-                            : 'Seçilmedi',
-                      ),
-                      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const ExamSelectionPage()),
-                        );
-                      },
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                  ),
+                  _buildExamCard(context),
                   
                   const SizedBox(height: 12),
 
