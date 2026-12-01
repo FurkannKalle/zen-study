@@ -52,17 +52,18 @@ class AppConstants {
     'Diğer': null,
   };
 
-  // Günlük Stoacı/Zen Motivasyon Sözleri
-  static const List<String> stoicQuotes = [
-    '"Zamanın değerini bil; kontrol edemeyeceğin şeyleri bırak, sadece bugünkü çabana odaklan." - Epiktetos',
-    '"Başarının sırrı, ne kadar zamanın kaldığında değil, şu anki zamanı nasıl kullandığındadır." - Marcus Aurelius',
-    '"Telaş etmek hiçbir şeyi hızlandırmaz. Sakin ol ve sadece sıradaki adıma odaklan." - Zen Felsefesi',
-    '"Bugün yapacağın küçük bir çalışma, yarınki büyük bir başarının temelidir." - Seneca',
-    '"Unutma; bugün, dünün endişe ettiği yarındır. Odaklan ve anı yaşa." - Stoacı Metin',
-    '"Bizi korkutan şeylerin büyük bir kısmı sadece kendi zihnimizdedir." - Seneca',
-    '"Bir hedefe doğru ilerleyen karınca bile, sabit duran aslandan daha çok mesafe kat eder." - Doğu Atasözü',
-    '"Dış dünyadaki gürültüyü kapat. En güçlü silahın sarsılmaz odaklanmandır." - Marcus Aurelius',
-    '"Her gün kendine bir görev ver ve o küçük adımı inançla at." - Epiktetos',
-    '"Zorluklardan kaçma, çünkü seni saf altın gibi işleyen şey onlardır." - Seneca',
+  // Günün notu: ana sayfada ve karşılama ekranında gösterilen kısa cümleler.
+  // Bilerek kimseye mal edilmez: doğrulanamayan alıntı ve yanlış atıf olmasın.
+  static const List<String> dailyNotes = [
+    'Bugün tek bir konuyu gerçekten anlamak, on konuyu yarım bırakmaktan iyidir.',
+    'Yanlış yaptığın soru, sınavdan önce yakaladığın bir hatadır.',
+    'Her gün biraz çalışmak, arada bir çok çalışmaktan daha kalıcıdır.',
+    'Takıldığın soruya bir kez daha bak; ikinci bakış çoğu zaman yeter.',
+    'Önce sıradaki soru. Gerisi, sırası gelince.',
+    'Bir konuyu kendine anlatabiliyorsan, onu öğrenmişsindir.',
+    'Tekrar etmediğin bilgi uzun süre seninle kalmaz.',
+    'Mola vermek de çalışmanın bir parçasıdır.',
+    'En çok, zorlandığın sorulardan öğrenirsin.',
+    'Sınava kalan her gün, küçük bir adım için yeterlidir.',
   ];
 }

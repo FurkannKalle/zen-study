@@ -58,12 +58,12 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         compressQuality: 100,
         uiSettings: [
           AndroidUiSettings(
-              toolbarTitle: 'Soruyu Kırp',
+              toolbarTitle: 'Soruyu kırp',
               toolbarColor: const Color(0xFF1A3626),
               toolbarWidgetColor: Colors.white,
               initAspectRatio: CropAspectRatioPreset.original,
               lockAspectRatio: false),
-          IOSUiSettings(title: 'Soruyu Kırp'),
+          IOSUiSettings(title: 'Soruyu kırp'),
         ],
       );
 
@@ -104,7 +104,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
       Sentry.captureException(e, stackTrace: stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Çizim sayfası açılamadı: $e')),
+          SnackBar(content: Text('Çizim ekranı açılamadı. Lütfen tekrar dene.')),
         );
       }
     }
@@ -113,7 +113,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
   Future<void> _saveQuestion() async {
     if (_selectedImage == null || _selectedSubject == null || _topic.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lütfen tüm alanları doldurun.')),
+        const SnackBar(content: Text('Fotoğraf, ders ve konu alanlarını doldur.')),
       );
       return;
     }
@@ -150,7 +150,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Soru başarıyla kaydedildi 🌿',
+              'Soru kaydedildi.',
               style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
             ),
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -162,14 +162,14 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
       }
     } catch (e, stack) {
       Sentry.captureException(e, stackTrace: stack);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Soru kaydedilemedi. Lütfen tekrar dene.')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Zihnine Not Düş')),
+      appBar: AppBar(title: const Text('Yeni Soru')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -190,12 +190,12 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                         children: [
                           ListTile(
                             leading: Icon(Icons.camera_alt, color: Theme.of(context).colorScheme.primary),
-                            title: Text('Kamerayla Çek', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
+                            title: Text('Kamerayla çek', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
                             onTap: () => _onSelectImageSource(ImageSource.camera),
                           ),
                           ListTile(
                             leading: Icon(Icons.photo_library, color: Theme.of(context).colorScheme.secondary),
-                            title: Text('Galeriden Seç', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
+                            title: Text('Galeriden seç', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
                             onTap: () => _onSelectImageSource(ImageSource.gallery),
                           ),
                         ],
@@ -259,7 +259,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                         children: [
                           Icon(Icons.add_a_photo, size: 64, color: Theme.of(context).colorScheme.secondary),
                           const SizedBox(height: 16),
-                          Text('Soru Fotoğrafı Eklemek İçin Dokunun', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
+                          Text('Soru fotoğrafı eklemek için dokun', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
                         ],
                       ),
               ),
@@ -355,8 +355,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
               maxLength: 300,
               style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: InputDecoration(
-                labelText: 'Not (İsteğe Bağlı)',
-                hintText: 'Bu soruyla ilgili hatırlamak istediklerin veya kaçırdığın detaylar...',
+                labelText: 'Not (isteğe bağlı)',
+                hintText: 'Örn: Formülü karıştırdım, işlem hatası yaptım',
                 prefixIcon: Icon(Icons.edit_note, color: Theme.of(context).colorScheme.secondary),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
@@ -395,7 +395,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                   maxLength: 30,
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                   decoration: InputDecoration(
-                    labelText: 'Kategori / Etiket (İsteğe Bağlı)',
+                    labelText: 'Etiket (isteğe bağlı)',
                     hintText: 'Örn: Deneme 1, Çıkmış Sorular',
                     prefixIcon: Icon(Icons.label_outline, color: Theme.of(context).colorScheme.secondary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd)),
@@ -448,7 +448,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 20),
               ),
-              child: const Text('Ajandaya Kaydet'),
+              child: const Text('Kaydet'),
             ),
           ],
         ),

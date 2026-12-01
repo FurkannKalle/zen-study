@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 class PdfService {
   static Future<void> generateAndPrintExam(List<Question> selectedQuestions, {int questionsPerPage = 2, String? customTitle, bool leaveSpaceForSolution = false, BuildContext? context}) async {
     final dateString = DateFormat('dd.MM.yyyy - HH:mm').format(DateTime.now());
-    final String examTitle = (customTitle != null && customTitle.trim().isNotEmpty) ? customTitle.trim() : 'Özel Deneme Sınavı';
+    final String examTitle = (customTitle != null && customTitle.trim().isNotEmpty) ? customTitle.trim() : 'Deneme Sınavı';
 
     final rawQuestions = selectedQuestions.map((q) => {
       'subject': q.subject,
@@ -155,7 +155,7 @@ class PdfService {
                     if (question['category'] != null && question['category'].toString().trim().isNotEmpty) ...[
                       pw.SizedBox(height: 2),
                       pw.Text(
-                        'Kategori: ${question['category']}',
+                        'Etiket: ${question['category']}',
                         style: pw.TextStyle(font: fontRegular, fontSize: 9, color: PdfColors.grey600),
                       ),
                     ],
@@ -248,7 +248,7 @@ class PdfService {
           return pw.Column(
             children: [
               pw.Text(
-                '$examTitle - Cevap Anahtarı ve Notlar',
+                '$examTitle · Notlar',
                 style: pw.TextStyle(font: fontBold, fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900),
                 textAlign: pw.TextAlign.center,
               ),
@@ -272,7 +272,7 @@ class PdfService {
                   if (question['category'] != null && question['category'].toString().trim().isNotEmpty) ...[
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      'Kategori: ${question['category']}',
+                      'Etiket: ${question['category']}',
                       style: pw.TextStyle(font: fontRegular, fontSize: 12, color: PdfColors.grey700),
                     ),
                   ],

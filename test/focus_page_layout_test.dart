@@ -30,7 +30,7 @@ void main() {
 
       // Taşma olsaydı Flutter burada bir hata (exception) raporlardı
       expect(tester.takeException(), isNull);
-      expect(find.text('Odaklanmaya Başla'), findsOneWidget);
+      expect(find.text('Odaklanmaya başla'), findsOneWidget);
     });
   }
 }

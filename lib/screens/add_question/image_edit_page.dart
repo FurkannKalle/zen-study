@@ -41,7 +41,7 @@ class _ImageEditPageState extends State<ImageEditPage> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Düzenle ve Çiz'),
+        title: const Text('Düzenle'),
         backgroundColor: theme.scaffoldBackgroundColor,
         foregroundColor: theme.colorScheme.onSurface,
         actions: [

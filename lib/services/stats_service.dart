@@ -89,16 +89,16 @@ class StatsService extends ChangeNotifier {
   double get totalFocusHours => totalFocusMinutes / 60;
 
   String get currentRank {
-    if (totalFocusHours < 5) return "🌱 Çırak (Tohum)";
-    if (totalFocusHours < 20) return "🌿 Odak Yolcusu (Fidan)";
-    if (totalFocusHours < 50) return "🌳 Zen Ustası (Ağaç)";
-    return "🌲 Orman Muhafızı";
+    if (totalFocusHours < 5) return "Tohum";
+    if (totalFocusHours < 20) return "Fidan";
+    if (totalFocusHours < 50) return "Ağaç";
+    return "Orman";
   }
 
   String get smartInsight {
     final dist = subjectDistribution;
     if (dist.isEmpty) {
-      return "Henüz analiz yapacak kadar veri yok. Hemen odaklanmaya başla!";
+      return "Odak seanslarına ders etiketi eklediğinde, hangi derse ne kadar zaman ayırdığın burada görünür.";
     }
 
     String maxSub = "";
@@ -133,22 +133,22 @@ class StatsService extends ChangeNotifier {
     }
 
     if (maxSub.isEmpty) {
-      return "Harika gidiyorsun! Odak serüveninde bir sonraki adımın seni bekliyor.";
+      return "Odak seanslarına ders etiketi eklediğinde, hangi derse ne kadar zaman ayırdığın burada görünür.";
     }
 
     double maxHours = maxMin / 60;
-    String hoursStr = maxHours.toStringAsFixed(1).replaceAll('.0', '');
+    String hoursStr = maxHours.toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ',');
     
     if (minMin == 0) {
-      return "Harika gidiyorsun! Son zamanlarda en çok $maxSub ($hoursStr saat) çalıştın ama $minSub defterin henüz açılmamış gibi. Bir sonraki seansını ona ayırabilirsin.";
+      return "Şimdiye kadar en çok $maxSub çalıştın ($hoursStr saat). $minSub için henüz odak seansın yok.";
     } else {
-      return "Harika gidiyorsun! Son zamanlarda en çok $maxSub ($hoursStr saat) çalıştın ama $minSub tarafı biraz eksik kalmış gibi. Bir sonraki seansını ona ayırabilirsin.";
+      return "Şimdiye kadar en çok $maxSub çalıştın ($hoursStr saat). En az zaman ayırdığın ders: $minSub.";
     }
   }
 
   String getLibrarySmartInsight(Map<String, int> libraryDistribution) {
     if (libraryDistribution.isEmpty) {
-      return "Kütüphanende henüz hiç soru yok. Soru ekleyerek analiz sürecini başlatabilirsin!";
+      return "Soru ekledikçe kütüphanenle ilgili kısa notlar burada görünür.";
     }
 
     String maxLibrarySub = "";
@@ -162,15 +162,15 @@ class StatsService extends ChangeNotifier {
       }
     }
 
-    if (maxLibrarySub.isEmpty) return "Soru ekleyerek analiz sürecini başlatabilirsin!";
+    if (maxLibrarySub.isEmpty) return "Soru ekledikçe kütüphanenle ilgili kısa notlar burada görünür.";
 
     final focusDist = subjectDistribution;
     final int focusMinutes = focusDist[maxLibrarySub] ?? 0;
 
     if (focusMinutes < 60) {
-      return "Kütüphanende en çok $maxLibrarySub birikmiş ($maxLibraryCount soru) ancak son zamanlarda ona az odaklanmışsın (Sadece $focusMinutes dk). Sonraki PDF'ini $maxLibrarySub dersinden oluşturabilirsin!";
+      return "Kütüphanende en çok $maxLibrarySub sorusu var ($maxLibraryCount). Bu derse şimdiye kadar $focusMinutes dakika odaklandın; sıradaki denemeni bu dersten hazırlayabilirsin.";
     } else {
-      return "Kütüphanendeki sorularla çalışmaların uyum içinde. $maxLibrarySub testlerini harika bir deneme PDF'ine dönüştürmek için mükemmel bir vakit!";
+      return "Kütüphanende en çok $maxLibrarySub sorusu var ($maxLibraryCount) ve bu derse düzenli zaman ayırıyorsun. Bu sorulardan bir deneme hazırlamak iyi bir tekrar olur.";
     }
   }
 

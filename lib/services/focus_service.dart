@@ -40,10 +40,10 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String get plantName {
-    if (_selectedMinutes <= 15) return 'Küçük Kaktüs 🌵';
-    if (_selectedMinutes <= 30) return 'Genç Fidan 🌱';
-    if (_selectedMinutes <= 50) return 'Büyük Ağaç 🌳';
-    return 'Ulu Orman 🌲';
+    if (_selectedMinutes <= 15) return 'Filiz';
+    if (_selectedMinutes <= 30) return 'Fidan';
+    if (_selectedMinutes <= 50) return 'Ağaç';
+    return 'Ulu ağaç';
   }
 
   String? _selectedSubject;

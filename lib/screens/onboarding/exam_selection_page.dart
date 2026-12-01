@@ -34,7 +34,7 @@ class ExamSelectionPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                "Sana uygun ders programını ve kütüphaneyi oluşturabilmemiz için hedefini seç.",
+                "Ders listesi ve sınav geri sayımı seçtiğin sınava göre ayarlanır. Ayarlar'dan istediğin zaman değiştirebilirsin.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
