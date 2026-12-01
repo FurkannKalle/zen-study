@@ -74,9 +74,12 @@ flutter:
   # https://flutter.dev/to/resolution-aware-images
 
   fonts:
+  # Quicksand: SIL Open Font License 1.1 (assets/fonts/OFL.txt), Google Fonts'un sabit ağırlık sürümleri
     - family: Quicksand
       fonts:
         - asset: assets/fonts/Quicksand-Regular.ttf
+        - asset: assets/fonts/Quicksand-Light.ttf
+          weight: 300
         - asset: assets/fonts/Quicksand-Medium.ttf
           weight: 500
         - asset: assets/fonts/Quicksand-SemiBold.ttf

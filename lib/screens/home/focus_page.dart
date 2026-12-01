@@ -238,42 +238,50 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
         
         // --- KATI MOD (PENALTY) ARAYÜZÜ ---
         if (focusService.hasFailedFocus) {
-          return Scaffold(
-            backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFF2A2E2A),
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.heart_broken, size: 100, color: Colors.grey),
-                    const SizedBox(height: 24),
-                    const Text(
-                      "Seans yarıda kaldı",
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      "Uygulamadan 10 saniyeden uzun süre ayrıldığın için seans sona erdi. Hazır olduğunda yeniden başlayabilirsin.",
-                      style: TextStyle(fontSize: 16, color: Colors.white70),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 48),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF1A3626), // Koyu Orman Yeşili
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+          // Zemin her iki temada da koyu: durum çubuğu simgeleri açık renk olsun
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            ),
+            child: Scaffold(
+              backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFF2A2E2A),
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.heart_broken, size: 100, color: Colors.grey),
+                      const SizedBox(height: 24),
+                      const Text(
+                        "Seans yarıda kaldı",
+                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        focusService.resetPenalty();
-                        focusService.resetTimer();
-                      },
-                      child: const Text("Yeniden başla", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      const Text(
+                        "Uygulamadan 10 saniyeden uzun süre ayrıldığın için seans sona erdi. Hazır olduğunda yeniden başlayabilirsin.",
+                        style: TextStyle(fontSize: 16, color: Colors.white70),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 48),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1A3626), // Koyu Orman Yeşili
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                        ),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          focusService.resetPenalty();
+                          focusService.resetTimer();
+                        },
+                        child: const Text("Yeniden başla", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
