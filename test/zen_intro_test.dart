@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:soru_takip_uygulamasi/core/constants.dart';
 import 'package:soru_takip_uygulamasi/providers/question_provider.dart';
 import 'package:soru_takip_uygulamasi/screens/splash/zen_intro_page.dart';
 

@@ -13,15 +13,6 @@ String _dayKey(DateTime d) => d.toIso8601String().substring(0, 10);
 /// Günlük karşılama bugün henüz gösterilmediyse true
 bool shouldShowDailyWelcome(String? lastShownDay, DateTime now) => lastShownDay != _dayKey(now);
 
-/// Sınava kalan tam gün (sınav günü 0; geçmişse null)
-int? daysUntil(DateTime? examDate, DateTime now) {
-  if (examDate == null) return null;
-  final today = DateTime(now.year, now.month, now.day);
-  final exam = DateTime(examDate.year, examDate.month, examDate.day);
-  final days = exam.difference(today).inDays;
-  return days < 0 ? null : days;
-}
-
 /// Saate göre selam
 String greetingFor(DateTime now) {
   final h = now.hour;
@@ -170,7 +161,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     final now = DateTime.now();
     final provider = context.watch<QuestionProvider>();
     final exam = provider.selectedExam;
-    final daysLeft = daysUntil(AppConstants.examDates[exam], now);
+    final daysLeft = daysUntil(provider.examDate, now);
     final quotes = AppConstants.dailyNotes;
     final dayOfYear = now.difference(DateTime(now.year)).inDays;
     final quote = quotes[dayOfYear % quotes.length];
@@ -238,11 +229,10 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
                       ],
                     ),
                   ),
-                  // Sınav adına ek getirmeden ("YKS'ye" / "TUS'a" ayrımı gerekmesin)
                   if (daysLeft != null) ...[
                     const SizedBox(height: 12),
                     Text(
-                      '$exam sınavına',
+                      examCountdownLabel(exam),
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: onSurface.withValues(alpha: 0.8)),
                     ),
                   ],

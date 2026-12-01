@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../providers/question_provider.dart';
+import '../../widgets/exam_date_picker.dart';
 import '../main_layout.dart';
 
 class ExamSelectionPage extends StatelessWidget {
@@ -55,7 +56,12 @@ class ExamSelectionPage extends StatelessWidget {
                     final exam = exams[index];
                     return InkWell(
                       onTap: () async {
-                        await context.read<QuestionProvider>().saveUserExam(exam);
+                        final provider = context.read<QuestionProvider>();
+                        await provider.saveUserExam(exam);
+                        // "Diğer"in resmi tarihi yok: geri sayım için tarih sorulur (atlanabilir, Ayarlar'dan da seçilir)
+                        if (exam == 'Diğer' && provider.customExamDate == null && context.mounted) {
+                          await pickCustomExamDate(context, cancelText: 'Şimdi değil');
+                        }
                         if (context.mounted) {
                           if (Navigator.canPop(context)) {
                             Navigator.pop(context); // Zaten uygulamanın içinden çağrıldıysa sadece kapat

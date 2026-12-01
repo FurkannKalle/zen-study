@@ -41,6 +41,7 @@ class BackupService {
   /// Yedeğe giren tercihler. 'has_asked_for_review' ve 'isFirstTime' bilerek dışarıda.
   static const List<String> prefKeys = [
     'selectedExam',
+    'customExamDate', // "Diğer" sınavı için kullanıcının seçtiği tarih
     'focus_sessions_history',
     'generated_pdf_count',
     'currentStreak',

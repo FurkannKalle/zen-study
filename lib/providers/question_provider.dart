@@ -85,6 +85,31 @@ class QuestionProvider with ChangeNotifier {
   String? _selectedExam;
   String? get selectedExam => _selectedExam;
 
+  /// "Diğer" sınavının resmi tarihi yok; kullanıcı kendi tarihini seçer (yyyy-MM-dd)
+  static const String customExamDatePref = 'customExamDate';
+  DateTime? _customExamDate;
+  DateTime? get customExamDate => _customExamDate;
+
+  /// Seçili sınavın tarihi: "Diğer" için kullanıcının seçtiği, diğerleri için resmi takvim
+  DateTime? get examDate =>
+      _selectedExam == 'Diğer' ? _customExamDate : AppConstants.examDates[_selectedExam];
+
+  Future<void> saveCustomExamDate(DateTime? date) async {
+    _customExamDate = date == null ? null : DateTime(date.year, date.month, date.day);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_customExamDate == null) {
+        await prefs.remove(customExamDatePref);
+      } else {
+        await prefs.setString(customExamDatePref, _customExamDate!.toIso8601String().substring(0, 10));
+      }
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    } finally {
+      notifyListeners();
+    }
+  }
+
   List<String> get currentSubjects {
     if (_selectedExam != null && AppConstants.examSubjects.containsKey(_selectedExam)) {
       return AppConstants.examSubjects[_selectedExam]!;
@@ -96,6 +121,7 @@ class QuestionProvider with ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _selectedExam = prefs.getString('selectedExam');
+      _customExamDate = DateTime.tryParse(prefs.getString(customExamDatePref) ?? '');
     } catch (e, stack) {
       Sentry.captureException(e, stackTrace: stack);
       debugPrint("Sınav tercihi okuma hatası: $e");

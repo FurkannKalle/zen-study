@@ -67,7 +67,7 @@ class _HomePageState extends State<HomePage> {
 
                 // Sınav geri sayımı ve günün notu
                 SliverToBoxAdapter(
-                  child: _buildExamMotivationCard(context, provider.selectedExam),
+                  child: _buildExamMotivationCard(context, provider.selectedExam, provider.examDate),
                 ),
 
                 // Günlük Motivasyon ve Seri Paneli
@@ -258,18 +258,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildExamMotivationCard(BuildContext context, String? selectedExam) {
+  Widget _buildExamMotivationCard(BuildContext context, String? selectedExam, DateTime? examDate) {
     final DateTime now = DateTime.now();
-    int? daysLeft;
-    bool showCountdown = false;
-
-    if (selectedExam != null && selectedExam != 'Diğer' && AppConstants.examDates.containsKey(selectedExam)) {
-      final examDate = AppConstants.examDates[selectedExam];
-      if (examDate != null && examDate.isAfter(now)) {
-        daysLeft = examDate.difference(now).inDays;
-        showCountdown = true;
-      }
-    }
+    // Karşılama ekranıyla aynı takvim günü hesabı; sınav günü ve sonrası gizlenir
+    final int? daysLeft = daysUntil(examDate, now);
+    final bool showCountdown = selectedExam != null && daysLeft != null && daysLeft > 0;
 
     final int quoteIndex = now.day % AppConstants.dailyNotes.length;
     final String quote = AppConstants.dailyNotes[quoteIndex];
@@ -299,7 +292,7 @@ class _HomePageState extends State<HomePage> {
                   Icon(Icons.hourglass_bottom, color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 8),
                   Text(
-                    '$selectedExam sınavına ',
+                    '${examCountdownLabel(selectedExam)} ',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
