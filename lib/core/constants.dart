@@ -38,17 +38,19 @@ class AppConstants {
     'Diğer': ['Genel Yetenek', 'Genel Kültür', 'Yabancı Dil', 'Alan Bilgisi']
   };
   
-  // Sınav Tahmini Tarihleri (2027)
+  // 2027 sınav tarihleri: ÖSYM 2027 takvimi (28.10.2026) ve MEB 2027 takvimi (LGS, 30.10.2026).
+  // Birden çok oturumu olan sınavlarda ilk oturum yazılı. Her yıl yeni takvimle güncellenmeli;
+  // tarih geçince geri sayım gizlenir.
   static final Map<String, DateTime?> examDates = {
-    'YKS': DateTime(2027, 6, 19),
-    'LGS': DateTime(2027, 6, 6),
-    'KPSS': DateTime(2027, 7, 18),
-    'AGS': DateTime(2027, 5, 15),
-    'ALES': DateTime(2027, 4, 18),
-    'YDS': DateTime(2027, 4, 10),
-    'TUS': DateTime(2027, 3, 22),
-    'DUS': DateTime(2027, 5, 20),
-    'DGS': DateTime(2027, 6, 30),
+    'YKS': DateTime(2027, 6, 19), // TYT; AYT/YDT 20 Haziran
+    'LGS': DateTime(2027, 6, 13),
+    'KPSS': DateTime(2027, 9, 12), // A Grubu Genel Yetenek-Genel Kültür
+    'AGS': DateTime(2027, 5, 8), // MEB-AGS; ÖABT 9 Mayıs
+    'ALES': DateTime(2027, 4, 18), // ALES/1; sonraki oturumlar 11 Temmuz, 28 Kasım
+    'YDS': DateTime(2027, 3, 28), // YDS/1; YDS/2 21 Kasım
+    'TUS': DateTime(2027, 3, 27), // 1. dönem; 2. dönem 22 Ağustos
+    'DUS': DateTime(2027, 10, 24),
+    'DGS': DateTime(2027, 7, 18),
     'Diğer': null,
   };
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeProvider extends ChangeNotifier {
@@ -52,6 +53,13 @@ class ThemeProvider extends ChangeNotifier {
         backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: Color(0xFF1A3626)),
+        // Saydam çubuk Flutter'a siyah görünür ve durum çubuğu simgeleri beyaz çizilir;
+        // açık zeminde koyu simge iste (yalnızca durum çubuğu, gezinme çubuğuna dokunmaz)
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark, // Android
+          statusBarBrightness: Brightness.light, // iOS
+        ),
       ),
       colorScheme: const ColorScheme.light(
         primary: Color(0xFF1A3626),
@@ -64,7 +72,9 @@ class ThemeProvider extends ChangeNotifier {
       ),
       iconTheme: const IconThemeData(color: Color(0xFF1A3626)),
       fontFamily: 'Quicksand',
-      textTheme: ThemeData.light().textTheme.copyWith(
+      // Hazır metin temasındaki stiller 'Roboto' taşır ve yukarıdaki fontFamily'yi ezer;
+      // apply ile düğmeler, başlıklar ve küçük yazılar dahil hepsi Quicksand olur
+      textTheme: ThemeData.light().textTheme.apply(fontFamily: 'Quicksand').copyWith(
         bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626)),
         bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626)),
         titleLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontWeight: FontWeight.bold),
@@ -88,6 +98,11 @@ class ThemeProvider extends ChangeNotifier {
         backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: _nightText),
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light, // Android
+          statusBarBrightness: Brightness.dark, // iOS
+        ),
       ),
       colorScheme: const ColorScheme.dark(
         primary: Color(0xFF6B9A7B), // Pastel/Açık yeşil (Okunabilirlik için)
@@ -109,7 +124,7 @@ class ThemeProvider extends ChangeNotifier {
       ),
       iconTheme: const IconThemeData(color: _nightText),
       fontFamily: 'Quicksand',
-      textTheme: ThemeData.dark().textTheme.copyWith(
+      textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Quicksand').copyWith(
         bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
         bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
         titleLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontWeight: FontWeight.bold),
