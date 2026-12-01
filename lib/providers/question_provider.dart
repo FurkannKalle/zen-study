@@ -7,6 +7,7 @@ import '../../models/question_model.dart';
 import '../../data/local/database_helper.dart';
 import '../../services/notification_service.dart';
 import '../../services/garbage_collector_service.dart';
+import '../../services/widget_sync_service.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// Soru şu an tekrar listesinde olmalı mı? (DatabaseHelper.getDueQuestions ile aynı kural:
@@ -72,7 +73,16 @@ class QuestionProvider with ChangeNotifier {
     _filterSubjectsCache = null;
     _uniqueCategoriesCache = null;
     super.notifyListeners();
+    // Widget'taki bekleyen tekrar ve geri sayım: her değişiklik buradan geçtiği için hiçbir yol
+    // (tekrar, arşiv, silme, sınav/tarih değişikliği) atlanmaz. İlk tam yüklemeden önce, yükleme
+    // sürerken ve okuma hatasında gönderilmez ki widget yanlışlıkla "tekrar yok" demesin.
+    if (_hasLoadedAll && !isLoading && !_loadFailed) {
+      WidgetSyncService.pushQuestionData(allQuestions, examDate);
+    }
   }
+
+  /// Soru listesi en az bir kez veritabanından tam okundu mu
+  bool _hasLoadedAll = false;
 
   bool _matchesExam(Question q) => _selectedExam == null || q.exam == _selectedExam || q.exam == 'Genel';
 
@@ -253,6 +263,7 @@ class QuestionProvider with ChangeNotifier {
       final rawQuestions = await DatabaseHelper.instance.getAllQuestions();
       final directory = await getApplicationDocumentsDirectory();
       _allQuestions = _withAbsolutePaths(rawQuestions, directory.path);
+      _hasLoadedAll = true;
     } catch (e, stack) {
       _loadFailed = true;
       Sentry.captureException(e, stackTrace: stack);
@@ -340,11 +351,13 @@ class QuestionProvider with ChangeNotifier {
     NotificationService.instance.scheduleDailyNotification(time.hour, time.minute);
   }
 
-  /// Yalnızca testler için: veritabanına gitmeden listeleri doldurur
+  /// Yalnızca testler için: veritabanına gitmeden listeleri doldurur.
+  /// [loaded] veritabanından okunmuş gibi davranır (widget eşitlemesi de çalışır).
   @visibleForTesting
-  void setQuestionsForTest({required List<Question> all, List<Question> due = const []}) {
+  void setQuestionsForTest({required List<Question> all, List<Question> due = const [], bool loaded = false}) {
     _allQuestions = List.of(all);
     _dueQuestions = List.of(due);
+    if (loaded) _hasLoadedAll = true;
     notifyListeners();
   }
 
