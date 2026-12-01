@@ -10,6 +10,10 @@
 -keep class io.flutter.UnusedClass { *; }
 -keep class * implements io.flutter.plugin.common.MethodChannel$MethodCallHandler
 
+# Flutter'ın Play Store dinamik modül (deferred components) desteği Play Core'a atıf yapar.
+# Uygulama dinamik modül kullanmıyor ve Play Core bağımlılığı yok; R8 eksik sınıf diye durmasın.
+-dontwarn com.google.android.play.core.**
+
 # ==========================================
 # FLUTTER LOCAL NOTIFICATIONS
 # ==========================================
