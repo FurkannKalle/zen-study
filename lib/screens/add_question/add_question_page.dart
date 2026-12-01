@@ -9,6 +9,7 @@ import 'image_edit_page.dart';
 import '../../providers/question_provider.dart';
 import '../../core/constants.dart';
 import '../../services/compress_service.dart';
+import '../../services/notification_service.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AddQuestionPage extends StatefulWidget {
@@ -26,6 +27,42 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
   String _topic = '';
   String? _category;
   String? _note;
+
+  // Kayıt sürerken ikinci dokunuş aynı soruyu iki kez kaydetmesin
+  bool _isSaving = false;
+
+  bool get _hasUnsavedInput =>
+      _selectedImage != null ||
+      _topic.trim().isNotEmpty ||
+      (_note?.trim().isNotEmpty ?? false) ||
+      (_category?.trim().isNotEmpty ?? false);
+
+  /// Geri tuşu: girilen bir şey varsa yanlışlıkla kaybolmasın diye sorulur
+  Future<void> _onBackPressed() async {
+    if (_isSaving) return;
+    if (_hasUnsavedInput) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Kaydetmeden çıkılsın mı?'),
+          content: const Text('Seçtiğin fotoğraf ve yazdıkların silinecek.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Vazgeç'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              child: const Text('Çık'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
 
   // Türkçe "i/ı" harflerinde boş eşleşmeyi önleyen kalkan
   String normalizeTurkish(String text) {
@@ -111,6 +148,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
   }
 
   Future<void> _saveQuestion() async {
+    if (_isSaving) return;
     if (_selectedImage == null || _selectedSubject == null || _topic.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Fotoğraf, ders ve konu alanlarını doldur.')),
@@ -120,6 +158,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
 
     // Provider, async boşluklardan önce alınır (BuildContext await sonrası kullanılmaz)
     final questionProvider = context.read<QuestionProvider>();
+    setState(() => _isSaving = true);
 
     try {
       // 1. Önce sıkıştırma yap
@@ -160,18 +199,34 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         );
         Navigator.pop(context);
       }
+      // Hatırlatıcı izni ilk kayıttan sonra bir kez istenir (açılışta değil)
+      NotificationService.instance.requestPermissionsOnce();
     } catch (e, stack) {
       Sentry.captureException(e, stackTrace: stack);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Soru kaydedilemedi. Lütfen tekrar dene.')));
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Soru kaydedilemedi. Lütfen tekrar dene.')));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onBackPressed();
+      },
+      child: _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Yeni Soru')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        // Android 15+ uygulamayı ekranın altına kadar çizer: "Kaydet" gezinme çubuğunun altında kalmasın
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -259,7 +314,11 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                         children: [
                           Icon(Icons.add_a_photo, size: 64, color: Theme.of(context).colorScheme.secondary),
                           const SizedBox(height: 16),
-                          Text('Soru fotoğrafı eklemek için dokun', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
+                          Text(
+                            'Soru fotoğrafı eklemek için dokun',
+                            textAlign: TextAlign.center, // Büyük yazı boyutunda iki satıra geçince de ortada kalsın
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+                          ),
                         ],
                       ),
               ),
@@ -444,11 +503,17 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
             ),
             const SizedBox(height: 48),
             ElevatedButton(
-              onPressed: _saveQuestion,
+              onPressed: _isSaving ? null : _saveQuestion,
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 20),
               ),
-              child: const Text('Kaydet'),
+              child: _isSaving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    )
+                  : const Text('Kaydet'),
             ),
           ],
         ),

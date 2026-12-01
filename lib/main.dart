@@ -16,6 +16,12 @@ import 'providers/theme_provider.dart';
 import 'providers/streak_provider.dart';
 
 void main() async {
+  // Canlı sürümde debugPrint çıktıları logcat'e düşmesin (uygulama ve paket logları dahil);
+  // hatalar zaten Sentry'ye gidiyor
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
+
   // Sentry en başta başlatılır ki açılış adımlarındaki hatalar da raporlansın.
   // FlutterError ve PlatformDispatcher hatalarını Sentry'nin kendi entegrasyonları yakalar
   // (elle handler atamak hataları çift gönderiyor ve debug konsolunu susturuyordu).
@@ -47,8 +53,9 @@ Future<void> _startApp() async {
   }
 
   try {
+    // Bildirim izni açılışta değil, ilk soru kaydedilince (AddQuestionPage) ya da
+    // Ayarlar'da hatırlatıcı açılınca istenir
     await NotificationService.instance.init();
-    NotificationService.instance.requestPermissions(); // İzin isteği arka planda başlatılır
   } catch (e, stack) {
     Sentry.captureException(e, stackTrace: stack);
   }

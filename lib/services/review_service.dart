@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ReviewService {
   static final ReviewService instance = ReviewService._internal();
@@ -31,8 +32,9 @@ class ReviewService {
         await prefs.setBool(_reviewPrefKey, true);
         debugPrint("Review in-app dialog requested successfully.");
       }
-    } catch (e) {
-      debugPrint("Review Service Error: $e");
+    } catch (e, stack) {
+      // Puanlama penceresi açılamazsa akış etkilenmez; yalnızca raporlanır
+      Sentry.captureException(e, stackTrace: stack);
     }
   }
 }

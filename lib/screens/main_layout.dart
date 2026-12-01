@@ -95,6 +95,11 @@ class _MainLayoutState extends State<MainLayout> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
+        // Başka sekmedeyken geri tuşu önce Kütüphane'ye döner; çıkış yalnızca oradan sorulur
+        if (_selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+          return;
+        }
         await _showExitDialog(context);
       },
       child: Scaffold(

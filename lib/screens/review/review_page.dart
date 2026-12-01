@@ -51,6 +51,13 @@ class _ReviewPageState extends State<ReviewPage> {
     _deck = List.from(widget.questions);
   }
 
+  @override
+  void dispose() {
+    // Kart destesinin olay akışını (StreamController) kapatır
+    controller.dispose();
+    super.dispose();
+  }
+
   bool _onSwipe(
     int previousIndex,
     int? currentIndex,

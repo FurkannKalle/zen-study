@@ -52,19 +52,23 @@ class _ImageEditPageState extends State<ImageEditPage> {
           ),
         ],
       ),
-      body: ImagePainter.file(
-        widget.imageFile,
-        controller: _painterController,
-        scalable: true,
-        controlsAtTop: false,
-        colors: const [
-          Colors.black,
-          Colors.white,
-          Colors.red,
-          Colors.blue,
-          Colors.yellowAccent,
-          AppConstants.primaryAccent,
-        ],
+      // Çizim araçları altta: Android 15+ tam ekran çizimde gezinme çubuğunun altında kalmasın
+      body: SafeArea(
+        top: false,
+        child: ImagePainter.file(
+          widget.imageFile,
+          controller: _painterController,
+          scalable: true,
+          controlsAtTop: false,
+          colors: const [
+            Colors.black,
+            Colors.white,
+            Colors.red,
+            Colors.blue,
+            Colors.yellowAccent,
+            AppConstants.primaryAccent,
+          ],
+        ),
       ),
     );
   }

@@ -81,7 +81,9 @@ class _HomePageState extends State<HomePage> {
                 ),
 
                 if (provider.dueQuestions.isEmpty)
-                  _buildEmptyState(context, hasAnyQuestion: provider.allQuestions.isNotEmpty)
+                  provider.loadFailed && provider.allQuestions.isEmpty
+                      ? _buildLoadErrorState(context, provider)
+                      : _buildEmptyState(context, hasAnyQuestion: provider.allQuestions.isNotEmpty)
                 else
                   _buildDashboardMetrics(context, provider.dueQuestions.length),
                 
@@ -362,28 +364,32 @@ class _HomePageState extends State<HomePage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Bu hafta',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+                // Büyük sistem yazı boyutunda başlık alt satıra geçsin, seri rozeti kartın dışına itilmesin
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bu hafta',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Günlük tekrarların',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                      const SizedBox(height: 4),
+                      Text(
+                        'Günlük tekrarların',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
@@ -552,6 +558,37 @@ class _HomePageState extends State<HomePage> {
     {'dayName': 'Cmt', 'count': 0, 'isToday': false},
     {'dayName': 'Paz', 'count': 0, 'isToday': false},
   ];
+
+  /// Veritabanı okunamadığında: boş kütüphane gibi görünmesin, tekrar deneme sunulsun
+  Widget _buildLoadErrorState(BuildContext context, QuestionProvider provider) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.sync_problem, size: 64, color: colorScheme.primary.withValues(alpha: 0.5)),
+              const SizedBox(height: 16),
+              Text(
+                'Soruların şu an yüklenemedi.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: colorScheme.onSurface.withValues(alpha: 0.75)),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: provider.isLoading ? null : provider.retryLoad,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Tekrar dene'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Bugün tekrar edilecek soru yokken: kütüphane tamamen boşsa ilk soruya yönlendirir,
   /// değilse günün işinin bittiğini kutlar (önceden iki durumda da "ilk sorunu ekle" yazıyordu)
