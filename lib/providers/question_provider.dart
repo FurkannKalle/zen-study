@@ -9,6 +9,28 @@ import '../../services/notification_service.dart';
 import '../../services/garbage_collector_service.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
+/// Soru şu an tekrar listesinde olmalı mı? (DatabaseHelper.getDueQuestions ile aynı kural:
+/// arşivde değil ve tekrar zamanı gelmiş)
+bool isDueForReview(Question question, DateTime now) {
+  if (question.isLearned != 0) return false;
+  final due = DateTime.tryParse(question.nextReviewDate);
+  return due != null && !due.isAfter(now);
+}
+
+/// Art arda ikinci "Kolay"da arşiv nazikçe önerilir. Aralığı 7 gün olan bir soru en son
+/// "Kolay" işaretlenmiştir (yalnızca Kolay 7 gün verir).
+bool shouldSuggestArchive(Question beforeReview, int difficulty) {
+  return difficulty == 2 &&
+      beforeReview.isLearned == 0 &&
+      beforeReview.reviewCount >= 1 &&
+      beforeReview.interval >= 7;
+}
+
+/// Kütüphanenin Aktif / Arşiv görünümü
+List<Question> libraryView(List<Question> questions, {required bool archived}) {
+  return questions.where((q) => (q.isLearned != 0) == archived).toList();
+}
+
 class QuestionProvider with ChangeNotifier {
   List<Question> _dueQuestions = [];
   List<Question> _allQuestions = [];
@@ -250,6 +272,57 @@ class QuestionProvider with ChangeNotifier {
     final time = await NotificationService.instance.getNotificationTime();
     NotificationService.instance.scheduleDailyNotification(time.hour, time.minute);
   }
+
+  /// Yalnızca testler için: veritabanına gitmeden listeleri doldurur
+  @visibleForTesting
+  void setQuestionsForTest({required List<Question> all, List<Question> due = const []}) {
+    _allQuestions = List.of(all);
+    _dueQuestions = List.of(due);
+    notifyListeners();
+  }
+
+  // --- ARŞİV ("Artık biliyorum") ---
+
+  /// Bellekteki en güncel hali (ör. tekrar sonrası değişen tarih/aralık); yoksa null
+  Question? questionById(int? id) {
+    for (final q in _allQuestions) {
+      if (q.id == id) return q;
+    }
+    return null;
+  }
+
+  /// Sorunun yeni durumunu kaydeder; tekrar listesine üyeliğini DB sorgusuyla aynı kuralla yeniden belirler
+  Future<void> _saveQuestionState(Question updated) async {
+    await DatabaseHelper.instance.updateQuestion(updated);
+
+    final index = _allQuestions.indexWhere((q) => q.id == updated.id);
+    if (index != -1) _allQuestions[index] = updated;
+
+    _dueQuestions.removeWhere((q) => q.id == updated.id);
+    if (isDueForReview(updated, DateTime.now())) {
+      _dueQuestions
+        ..add(updated)
+        ..sort((a, b) => a.nextReviewDate.compareTo(b.nextReviewDate));
+    }
+    notifyListeners();
+  }
+
+  /// "Artık biliyorum": soru tekrar listesinden çıkar, kütüphanede Arşiv'e geçer.
+  /// Geri alma için sorunun arşivlemeden önceki halini döndürür.
+  Future<Question> archiveQuestion(Question question) async {
+    final before = questionById(question.id) ?? question;
+    await _saveQuestionState(before.copyWith(isLearned: 1));
+    return before;
+  }
+
+  /// Arşivden çıkarır; soru bugünden itibaren yeniden tekrar listesine girer
+  Future<void> unarchiveQuestion(Question question) {
+    final current = questionById(question.id) ?? question;
+    return _saveQuestionState(current.copyWith(isLearned: 0, nextReviewDate: DateTime.now().toIso8601String()));
+  }
+
+  /// Arşivlemeyi geri alır: sorunun [archiveQuestion]'dan dönen önceki halini aynen geri yazar
+  Future<void> restoreQuestionState(Question before) => _saveQuestionState(before);
 
   Question? _tempDeletedQuestion;
   int? _tempDeletedIndex;

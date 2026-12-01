@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_card_swiper/flutter_card_swiper.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../providers/streak_provider.dart';
@@ -42,6 +43,7 @@ class _ReviewPageState extends State<ReviewPage> {
   bool _finished = false;
   // Oturum özeti için: 0 = Zor, 1 = Orta, 2 = Kolay
   final Map<int, int> _results = {0: 0, 1: 0, 2: 0};
+  int _archivedCount = 0;
 
   @override
   void initState() {
@@ -57,27 +59,93 @@ class _ReviewPageState extends State<ReviewPage> {
     if (_deck.isEmpty || previousIndex >= _deck.length) return false;
     
     final question = _deck[previousIndex];
-    int difficulty = 1; 
-    
+
+    // Aşağı yön sürüklemeyle kapalı; yalnızca "Biliyorum" düğmesinden gelir: soru arşive kaldırılır
+    if (direction == CardSwiperDirection.bottom) {
+      HapticFeedback.mediumImpact();
+      _archive(question, context.read<QuestionProvider>(), ScaffoldMessenger.of(context));
+      context.read<StreakProvider>().incrementDailyReview();
+      setState(() {
+        _currentIndex = previousIndex + 1;
+        _archivedCount++;
+      });
+      return true;
+    }
+
+    int difficulty = 1;
     if (direction == CardSwiperDirection.right) {
-      difficulty = 2; 
+      difficulty = 2;
     } else if (direction == CardSwiperDirection.left) {
-      difficulty = 0; 
-    } else if (direction == CardSwiperDirection.bottom) {
-      return false; 
+      difficulty = 0;
     }
 
     HapticFeedback.lightImpact();
+    // Kart destesindeki hal tekrar öncesi haldir: art arda ikinci "Kolay" mı?
+    final suggestArchive = shouldSuggestArchive(question, difficulty);
     context.read<QuestionProvider>().reviewQuestion(question, difficulty);
     context.read<StreakProvider>().incrementDailyReview();
-    
+
     // Kütüphanenin (flutter_card_swiper) çökmesini engellemek için mevcut durumu takip ediyoruz
     setState(() {
       _currentIndex = previousIndex + 1;
       _results[difficulty] = _results[difficulty]! + 1;
     });
 
-    return true; 
+    if (suggestArchive) _suggestArchive(question);
+    return true;
+  }
+
+  // --- ARŞİV ("Artık biliyorum") ---
+
+  // provider ve messenger çağıran tarafından verilir: öneri mesajındaki "Arşivle"ye
+  // kullanıcı tekrar ekranından çıktıktan sonra da basabilir (o anda bu sayfanın context'i geçersizdir)
+  Future<void> _archive(Question question, QuestionProvider provider, ScaffoldMessengerState messenger) async {
+    try {
+      final before = await provider.archiveQuestion(question);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: const Text('Arşive kaldırıldı. Bu soru artık tekrarlarında çıkmayacak.'),
+          action: SnackBarAction(
+            label: 'Geri al',
+            onPressed: () => _undoArchive(provider, messenger, before),
+          ),
+        ));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      if (mounted) setState(() => _archivedCount = (_archivedCount - 1).clamp(0, _deck.length));
+      messenger.showSnackBar(const SnackBar(content: Text('Soru arşive kaldırılamadı. Lütfen tekrar dene.')));
+    }
+  }
+
+  // Sayfa kapanmış olabilir: provider ve messenger önceden alınır
+  Future<void> _undoArchive(QuestionProvider provider, ScaffoldMessengerState messenger, Question before) async {
+    try {
+      await provider.restoreQuestionState(before);
+      if (mounted) setState(() => _archivedCount = (_archivedCount - 1).clamp(0, _deck.length));
+      messenger.showSnackBar(const SnackBar(content: Text('Soru tekrar listene geri döndü.')));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
+  }
+
+  /// Art arda ikinci "Kolay": arşivi nazikçe öner (karar kullanıcıda)
+  void _suggestArchive(Question question) {
+    final provider = context.read<QuestionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: const Text('Bu soruyu art arda kolay buldun. Arşive kaldırmak ister misin?'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: 'Arşivle',
+          onPressed: () {
+            if (mounted) setState(() => _archivedCount++);
+            _archive(question, provider, messenger);
+          },
+        ),
+      ));
   }
 
   @override
@@ -88,7 +156,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Odak Modu'),
+        title: const Text('Tekrar'),
         actions: [
           // İlerleme sayacı (ör. 3 / 12)
           if (_deck.isNotEmpty && !_finished)
@@ -107,7 +175,7 @@ class _ReviewPageState extends State<ReviewPage> {
             ),
           IconButton(
             icon: const Icon(Icons.draw),
-            tooltip: 'Dijital Karalama Kağıdı',
+            tooltip: 'Karalama kağıdı',
             onPressed: () {
               setState(() {
                 isScratchpadActive = !isScratchpadActive;
@@ -127,7 +195,7 @@ class _ReviewPageState extends State<ReviewPage> {
                     Icon(Icons.spa_outlined, size: 64, color: Theme.of(context).colorScheme.secondary),
                     const SizedBox(height: 16),
                     Text(
-                      "Sorun Yok...\nTüm soruları tamamladın.",
+                      "Tekrar edilecek soru yok.",
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
@@ -182,13 +250,29 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Widget _buildLegend() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 32.0, top: 16.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      padding: const EdgeInsets.only(bottom: 16.0, top: 16.0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _buildLegendItem(Icons.energy_savings_leaf_outlined, AppConstants.hardColor, "Zor\n(Sola)", CardSwiperDirection.left),
-          _buildLegendItem(Icons.water_drop_outlined, AppConstants.mediumColor, "Orta\n(Yukarı)", CardSwiperDirection.top),
-          _buildLegendItem(Icons.eco_rounded, AppConstants.easyColor, "Kolay\n(Sağa)", CardSwiperDirection.right),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _buildLegendItem(Icons.energy_savings_leaf_outlined, AppConstants.hardColor, "Zor\n(Sola)", CardSwiperDirection.left),
+              _buildLegendItem(Icons.water_drop_outlined, AppConstants.mediumColor, "Orta\n(Yukarı)", CardSwiperDirection.top),
+              _buildLegendItem(Icons.eco_rounded, AppConstants.easyColor, "Kolay\n(Sağa)", CardSwiperDirection.right),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Bilinen soruyu arşive kaldırır: kart aşağı doğru "kaldırılır" (bu yön sürüklemeyle kapalı)
+          TextButton.icon(
+            onPressed: () => controller.swipe(CardSwiperDirection.bottom),
+            icon: const Icon(Icons.check_circle_outline),
+            label: const Text('Bu soruyu artık biliyorum', style: TextStyle(fontWeight: FontWeight.bold)),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+          ),
         ],
       ),
     );
@@ -281,15 +365,23 @@ class _ReviewPageState extends State<ReviewPage> {
             Icon(Icons.spa, size: 72, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
             Text(
-              'Oturum tamamlandı 🎉',
+              'Oturum tamamlandı',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: onSurface),
             ),
             const SizedBox(height: 8),
             Text(
-              '$total soru tekrar edildi',
+              total > 0 ? '$total soru tekrar edildi' : 'Bu oturumda hiç tekrar yapılmadı',
               style: TextStyle(fontSize: 16, color: onSurface.withValues(alpha: 0.75)),
             ),
+            if (_archivedCount > 0) ...[
+              const SizedBox(height: 6),
+              Text(
+                '$_archivedCount soru arşive kaldırıldı',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+              ),
+            ],
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -484,11 +576,16 @@ class _ReviewPageState extends State<ReviewPage> {
                       children: [
                         Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65)),
                         const SizedBox(width: 4),
-                        Text(
-                          DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+                        // Dar kart / büyük yazı tipinde taşmasın
+                        Flexible(
+                          child: Text(
+                            DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+                            ),
                           ),
                         ),
                       ],

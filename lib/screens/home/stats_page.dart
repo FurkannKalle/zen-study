@@ -68,7 +68,7 @@ class _StatsPageState extends State<StatsPage> {
           elevation: 0,
           toolbarHeight: kToolbarHeight, // Normal app bar high
           title: Text(
-            'Kişisel Ormanım',
+            'Ormanım',
             style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
           ),
           bottom: TabBar(
@@ -76,7 +76,7 @@ class _StatsPageState extends State<StatsPage> {
             unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
             indicatorColor: Theme.of(context).colorScheme.primary,
             tabs: const [
-              Tab(icon: Icon(Icons.spa), text: 'Zen Odak'),
+              Tab(icon: Icon(Icons.spa), text: 'Odak'),
               Tab(icon: Icon(Icons.library_books), text: 'Soru Dağılımı'),
             ],
           ),
@@ -149,9 +149,9 @@ class _StatsPageState extends State<StatsPage> {
     String formatMinutesToHours(int totalMins) {
       double hours = totalMins / 60;
       if (hours.truncateToDouble() == hours) {
-        return "${hours.toInt()} Saat";
+        return "${hours.toInt()} saat";
       }
-      return "${hours.toStringAsFixed(1)} Saat";
+      return "${hours.toStringAsFixed(1).replaceAll('.', ',')} saat";
     }
 
     return Container(
@@ -210,7 +210,7 @@ class _StatsPageState extends State<StatsPage> {
           if (isCompleted) ...[
             const SizedBox(height: 16),
             const Text(
-              "Tebrikler! Haftalık hedefini tamamladın 🏆",
+              "Haftalık hedefini tamamladın",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -231,20 +231,20 @@ class _StatsPageState extends State<StatsPage> {
         _buildSingleCard(
           context: context,
           title: 'Toplam Süre',
-          value: '${stats.totalFocusMinutes} Dk',
+          value: '${stats.totalFocusMinutes} dk',
           icon: Icons.timer,
           iconColor: Theme.of(context).colorScheme.primary,
         ),
         _buildSingleCard(
           context: context,
-          title: 'Büyüyen Ağaç',
+          title: 'Tamamlanan',
           value: '${stats.successfulTreesCount}',
           icon: Icons.park,
           iconColor: const Color(0xFF4A7C59),
         ),
         _buildSingleCard(
           context: context,
-          title: 'Kuruyan Fidan',
+          title: 'Yarıda kalan',
           value: '${stats.failedTreesCount}',
           icon: Icons.local_florist,
           iconColor: Colors.grey.shade500,
@@ -316,7 +316,7 @@ class _StatsPageState extends State<StatsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Ders Dağılımı (Tüm Zamanlar)',
+            'Derslere Göre Odak Süresi',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -329,7 +329,7 @@ class _StatsPageState extends State<StatsPage> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Text(
-                  'Henüz veri yok...\nDers etiketleyerek odaklanmayı dene.',
+                  'Henüz veri yok.\nOdak seansına ders etiketi eklediğinde burada görünür.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontStyle: FontStyle.italic,
@@ -463,7 +463,7 @@ class _StatsPageState extends State<StatsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Günlük Odak Analizi (Bu Hafta)',
+            'Bu Haftaki Odak Süresi',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -563,7 +563,7 @@ class _StatsPageState extends State<StatsPage> {
             children: [
               Expanded(
                 child: Text(
-                  'Benim Ormanım',
+                  'Ağaçların',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -583,7 +583,7 @@ class _StatsPageState extends State<StatsPage> {
           const SizedBox(height: 16),
           if (stats.sessions.isEmpty)
              Text(
-              'Ormanın çok ıssız... Odaklanmaya başla ve ağaçlarını yeşert!',
+              'Tamamladığın her odak seansı burada bir ağaç olarak görünür.',
               style: TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
             )
           else
@@ -607,8 +607,8 @@ class _StatsPageState extends State<StatsPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Ormanı Temizle'),
-        content: const Text('Tüm odaklanma istatistiklerini (ağaçlarını) silmek istediğinden emin misin? Bu işlem geri alınamaz.'),
+        title: const Text('Odak geçmişi silinsin mi?'),
+        content: const Text('Tüm odak seansların ve ağaçların silinecek. Bu işlem geri alınamaz.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -621,14 +621,14 @@ class _StatsPageState extends State<StatsPage> {
               stats.clearAllStats();
               Navigator.pop(context);
               messenger.showSnackBar(
-                const SnackBar(content: Text('Ormanın temizlendi. Yeni bir başlangıç için hazırsın 🌱')),
+                const SnackBar(content: Text('Odak geçmişi silindi.')),
               );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
-            child: const Text('Evet, Sil'),
+            child: const Text('Sil'),
           ),
         ],
       ),
@@ -638,6 +638,15 @@ class _StatsPageState extends State<StatsPage> {
   Widget _buildZenRank(BuildContext context, StatsService stats) {
     return Column(
       children: [
+        Text(
+          'Seviyen',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+          ),
+        ),
+        const SizedBox(height: 2),
         Text(
           stats.currentRank,
           style: TextStyle(
@@ -649,7 +658,7 @@ class _StatsPageState extends State<StatsPage> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Toplam Odaklanma: ${stats.totalFocusHours.toStringAsFixed(1)} Saat',
+          'Toplam odak: ${stats.totalFocusHours.toStringAsFixed(1).replaceAll(".", ",")} saat',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -672,14 +681,13 @@ class _StatsPageState extends State<StatsPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.auto_awesome, color: Colors.amber.shade700, size: 28),
+          Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.primary, size: 28),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
               stats.smartInsight,
               style: TextStyle(
                 fontSize: 14,
-                fontStyle: FontStyle.italic,
                 height: 1.4,
                 color: Theme.of(context).colorScheme.onSurface,
               ),
@@ -695,6 +703,7 @@ class _StatsPageState extends State<StatsPage> {
       builder: (context, provider, child) {
         final allQuestions = provider.allQuestions;
         final int totalCount = allQuestions.length;
+        final int learnedCount = allQuestions.where((q) => q.isLearned != 0).length;
         
         final now = DateTime.now();
         final startOfWeek = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
@@ -727,14 +736,14 @@ class _StatsPageState extends State<StatsPage> {
                       ),
                       _buildSingleCard(
                         context: context,
-                        title: 'Eklenen (Bu Hafta)',
+                        title: 'Bu hafta eklenen',
                         value: '+$weeklyCount',
                         icon: Icons.moving_outlined,
                         iconColor: Colors.amber.shade600,
                       ),
                       _buildSingleCard(
                         context: context,
-                        title: 'Üretilen PDF',
+                        title: 'Oluşturulan PDF',
                         value: '${stats.generatedPdfCount}',
                         icon: Icons.picture_as_pdf,
                         iconColor: Colors.red.shade400,
@@ -754,7 +763,7 @@ class _StatsPageState extends State<StatsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Kütüphane Dağılımı',
+                          'Derslere Göre Sorular',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -767,7 +776,7 @@ class _StatsPageState extends State<StatsPage> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 40),
                               child: Text(
-                                'Kütüphanen henüz bomboş...\nHemen birkaç soru ekle!',
+                                'Kütüphanende henüz soru yok.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontStyle: FontStyle.italic,
@@ -791,13 +800,23 @@ class _StatsPageState extends State<StatsPage> {
                             alignment: WrapAlignment.center,
                             children: _buildLegends(context, groupForChart(distribution), (value) => '$value'),
                           ),
+                          // Arşive kaldırılan (artık bilinen) sorular
+                          if (learnedCount > 0) ...[
+                            const SizedBox(height: 16),
+                            Center(
+                              child: Text(
+                                '$learnedCount soru öğrenildi ve arşivde',
+                                style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                              ),
+                            ),
+                          ],
                         ]
                       ],
                     ),
                   ),
                   const SizedBox(height: 32),
                   
-                  // Çapraz Yapay Zeka Asistanı
+                  // Kütüphane notu
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -808,14 +827,13 @@ class _StatsPageState extends State<StatsPage> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.secondary, size: 28),
+                        Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.secondary, size: 28),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Text(
                             stats.getLibrarySmartInsight(distribution),
                             style: TextStyle(
                               fontSize: 14,
-                              fontStyle: FontStyle.italic,
                               height: 1.4,
                               color: Theme.of(context).colorScheme.onSurface,
                             ),

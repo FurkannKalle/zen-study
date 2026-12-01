@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Kütüphane Boş'), findsOneWidget);
+    expect(find.text('Henüz soru yok'), findsOneWidget);
     expect(find.text('İlk sorunu ekle'), findsOneWidget);
   });
 }
