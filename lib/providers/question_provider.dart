@@ -177,7 +177,11 @@ class QuestionProvider with ChangeNotifier {
       // Eski kayıtlarda mutlak yol kalmış olabilir; iOS konteyner yolu değişse de görsel bulunsun diye
       // her zaman dosya ismini güncel dizine bağlıyoruz
       final String fileName = q.imagePath.split('/').last.split('\\').last;
-      return q.copyWith(imagePath: '$basePath/$fileName');
+      final String? solutionName = q.solutionImagePath?.split('/').last.split('\\').last;
+      return q.copyWith(
+        imagePath: '$basePath/$fileName',
+        solutionImagePath: solutionName == null ? null : '$basePath/$solutionName',
+      );
     }).toList();
   }
 
@@ -245,9 +249,11 @@ class QuestionProvider with ChangeNotifier {
     required String topic,
     String? note,
     String? category, // İsteğe bağlı
+    String? correctAnswer, // İsteğe bağlı: 'A'–'E'
+    String? solutionImagePath, // İsteğe bağlı: kaydedilmiş çözüm fotoğrafı
   }) async {
     final now = DateTime.now();
-    // Path üzerinden sadece dosya ismini izole et (Göreli/Relative) 
+    // Path üzerinden sadece dosya ismini izole et (Göreli/Relative)
     final String safeImagePath = imagePath.split('/').last.split('\\').last;
     
     // İlk eklemede direkt review için hazır olsun diye bugünü veriyoruz.
@@ -260,6 +266,8 @@ class QuestionProvider with ChangeNotifier {
       category: category,
       nextReviewDate: now.toIso8601String(),
       createdAt: now,
+      correctAnswer: correctAnswer,
+      solutionImagePath: solutionImagePath, // DB'ye yazılırken dosya ismine indirgenir
     );
 
     await DatabaseHelper.instance.insertQuestion(newQuestion);
@@ -354,6 +362,29 @@ class QuestionProvider with ChangeNotifier {
   /// Arşivlemeyi geri alır: sorunun [archiveQuestion]'dan dönen önceki halini aynen geri yazar
   Future<void> restoreQuestionState(Question before) => _saveQuestionState(before);
 
+  // --- CEVAP VE ÇÖZÜM ---
+
+  /// Doğru şıkkı ve çözüm fotoğrafını kaydeder (ikisi de isteğe bağlı, null temizler).
+  /// Bellekteki en güncel hal üzerine yazılır: tekrar destesindeki eski kopya aralığı geri almasın.
+  /// Değişen ya da kaldırılan eski çözüm fotoğrafının dosyası silinir. Güncel soruyu döner.
+  Future<Question> updateAnswer(Question question, {String? correctAnswer, String? solutionImagePath}) async {
+    final current = questionById(question.id) ?? question;
+    final updated = current.withAnswer(correctAnswer: correctAnswer, solutionImagePath: solutionImagePath);
+    await _saveQuestionState(updated);
+
+    final String? oldSolution = current.solutionImagePath;
+    if (oldSolution != null && oldSolution != solutionImagePath) {
+      try {
+        final file = File(oldSolution);
+        if (await file.exists()) await file.delete();
+      } catch (e, stack) {
+        // Silinemezse çöp toplayıcı sonraki açılışta temizler
+        Sentry.captureException(e, stackTrace: stack);
+      }
+    }
+    return updated;
+  }
+
   Question? _tempDeletedQuestion;
   int? _tempDeletedIndex;
 
@@ -383,19 +414,21 @@ class QuestionProvider with ChangeNotifier {
     }
   }
 
-  Future<void> hardDeleteQuestion(int id, String imagePath) async {
+  Future<void> hardDeleteQuestion(int id, String imagePath, {String? solutionImagePath}) async {
     // 1. Veritabanından kalıcı sil
     await DatabaseHelper.instance.deleteQuestion(id);
-    
-    // 2. Fiziksel sızıntıyı önle
-    try {
-      final file = File(imagePath);
-      if (await file.exists()) {
-        await file.delete();
+
+    // 2. Fiziksel sızıntıyı önle (soru ve varsa çözüm fotoğrafı)
+    for (final path in [imagePath, ?solutionImagePath]) {
+      try {
+        final file = File(path);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (e, stack) {
+        Sentry.captureException(e, stackTrace: stack);
+        debugPrint("Fiziksel dosya silinirken uyarı alındı: $e");
       }
-    } catch (e, stack) {
-      Sentry.captureException(e, stackTrace: stack);
-      debugPrint("Fiziksel dosya silinirken uyarı alındı: $e");
     }
 
     if (_tempDeletedQuestion?.id == id) {

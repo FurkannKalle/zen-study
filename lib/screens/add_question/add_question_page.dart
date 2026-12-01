@@ -2,14 +2,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
-import 'package:image_cropper/image_cropper.dart';
 import 'image_edit_page.dart';
 import '../../providers/question_provider.dart';
 import '../../core/constants.dart';
 import '../../services/compress_service.dart';
+import '../../services/image_input_service.dart';
 import '../../services/notification_service.dart';
+import '../../widgets/answer_editor.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AddQuestionPage extends StatefulWidget {
@@ -20,13 +19,16 @@ class AddQuestionPage extends StatefulWidget {
 }
 
 class _AddQuestionPageState extends State<AddQuestionPage> {
-  final ImagePicker _picker = ImagePicker();
   File? _selectedImage;
-  
+
   String? _selectedSubject;
   String _topic = '';
   String? _category;
   String? _note;
+
+  // İsteğe bağlı cevap bilgisi
+  String? _correctAnswer;
+  File? _solutionImage; // kırpıldı, kayıtta kalıcı klasöre taşınır
 
   // Kayıt sürerken ikinci dokunuş aynı soruyu iki kez kaydetmesin
   bool _isSaving = false;
@@ -35,7 +37,9 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
       _selectedImage != null ||
       _topic.trim().isNotEmpty ||
       (_note?.trim().isNotEmpty ?? false) ||
-      (_category?.trim().isNotEmpty ?? false);
+      (_category?.trim().isNotEmpty ?? false) ||
+      _correctAnswer != null ||
+      _solutionImage != null;
 
   /// Geri tuşu: girilen bir şey varsa yanlışlıkla kaybolmasın diye sorulur
   Future<void> _onBackPressed() async {
@@ -72,43 +76,19 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         .toLowerCase();
   }
 
-  void _onSelectImageSource(ImageSource source) {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context); 
-    }
-    _pickImage(source);
+  Future<void> _chooseQuestionImage() async {
+    final source = await ImageInputService.chooseSource(context);
+    if (source != null) _pickImage(source);
   }
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        imageQuality: 80,
-      );
-      if (pickedFile == null) return;
-
-      if (!mounted) return;
-
-      final CroppedFile? croppedFile = await ImageCropper().cropImage(
-        sourcePath: pickedFile.path,
-        compressQuality: 100,
-        uiSettings: [
-          AndroidUiSettings(
-              toolbarTitle: 'Soruyu kırp',
-              toolbarColor: const Color(0xFF1A3626),
-              toolbarWidgetColor: Colors.white,
-              initAspectRatio: CropAspectRatioPreset.original,
-              lockAspectRatio: false),
-          IOSUiSettings(title: 'Soruyu kırp'),
-        ],
-      );
-
+      final File? croppedFile = await ImageInputService.pickAndCrop(source, cropTitle: 'Soruyu kırp');
       if (croppedFile == null) return;
 
       if (mounted) {
         setState(() {
-          _selectedImage = File(croppedFile.path);
+          _selectedImage = croppedFile;
         });
       }
     } catch (e, stack) {
@@ -116,6 +96,22 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: const Text('Görsel alınamadı. Lütfen tekrar dene.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _pickSolution() async {
+    final source = await ImageInputService.chooseSource(context);
+    if (source == null) return;
+    try {
+      final File? croppedFile = await ImageInputService.pickAndCrop(source, cropTitle: 'Çözümü kırp');
+      if (croppedFile != null && mounted) setState(() => _solutionImage = croppedFile);
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Görsel alınamadı. Lütfen tekrar dene.')),
         );
       }
     }
@@ -161,20 +157,11 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
     setState(() => _isSaving = true);
 
     try {
-      // 1. Önce sıkıştırma yap
-      File? compressedFile = await CompressService.compressImage(_selectedImage!);
-      File fileToSave = compressedFile ?? _selectedImage!;
-
-      final Directory appDir = await getApplicationDocumentsDirectory();
-      final String fileName = 'compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final String targetPath = p.join(appDir.path, fileName);
-      
-      // I/O işlemlerini Isolate ile arka planda çalıştır! UI donması engellendi.
-      final String finalImagePath = await CompressService.saveAndCleanImage(
-        fileToSave.path, 
-        targetPath, 
-        compressedFile?.path,
-      );
+      // Sıkıştır ve kalıcı klasöre kaydet (G/Ç arka planda); çözüm fotoğrafı da aynı yoldan
+      final String finalImagePath = await CompressService.persistImage(_selectedImage!);
+      final String? solutionPath = _solutionImage == null
+          ? null
+          : await CompressService.persistImage(_solutionImage!, prefix: 'solution');
 
       await questionProvider.addQuestion(
         imagePath: finalImagePath,
@@ -183,6 +170,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
         note: _note?.trim().isNotEmpty == true ? _note?.trim() : null,
 
         category: _category?.trim().isNotEmpty == true ? _category?.trim() : null,
+        correctAnswer: _correctAnswer,
+        solutionImagePath: solutionPath,
       );
 
       if (mounted) {
@@ -231,34 +220,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GestureDetector(
-              onTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                  builder: (context) => SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Wrap(
-                        children: [
-                          ListTile(
-                            leading: Icon(Icons.camera_alt, color: Theme.of(context).colorScheme.primary),
-                            title: Text('Kamerayla çek', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
-                            onTap: () => _onSelectImageSource(ImageSource.camera),
-                          ),
-                          ListTile(
-                            leading: Icon(Icons.photo_library, color: Theme.of(context).colorScheme.secondary),
-                            title: Text('Galeriden seç', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold)),
-                            onTap: () => _onSelectImageSource(ImageSource.gallery),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+              onTap: _chooseQuestionImage,
               child: Container(
                 height: 280,
                 decoration: BoxDecoration(
@@ -500,6 +462,28 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                   ),
                 );
               },
+            ),
+            // İsteğe bağlı: tekrar ederken kendini kontrol etmek için doğru şık ve çözüm
+            const SizedBox(height: 24),
+            Text(
+              'Cevap ve Çözüm',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'İsteğe bağlı. Tekrar ederken kendini kontrol etmen için.',
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+            ),
+            const SizedBox(height: 12),
+            AnswerChoicePicker(
+              value: _correctAnswer,
+              onChanged: (value) => setState(() => _correctAnswer = value),
+            ),
+            const SizedBox(height: 12),
+            SolutionPhotoField(
+              imagePath: _solutionImage?.path,
+              onAdd: _pickSolution,
+              onRemove: () => setState(() => _solutionImage = null),
             ),
             const SizedBox(height: 48),
             ElevatedButton(

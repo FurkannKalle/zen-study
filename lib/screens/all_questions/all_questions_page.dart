@@ -13,6 +13,7 @@ import '../../services/stats_service.dart';
 import 'pdf_reorder_page.dart';
 import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
+import '../../widgets/answer_editor.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AllQuestionsPage extends StatefulWidget {
@@ -658,6 +659,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       _archiveFromLibrary(question);
                     } else if (value == 'unarchive') {
                       _unarchiveFromLibrary(question);
+                    } else if (value == 'answer') {
+                      showAnswerEditorSheet(context, question);
                     } else if (value == 'delete') {
                       _handleSoftDelete(context, question);
                     }
@@ -690,6 +693,15 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
+                    // Doğru şık ve çözüm fotoğrafı (mevcut sorulara sonradan eklemek için)
+                    PopupMenuItem(
+                      value: 'answer',
+                      child: ListTile(
+                        leading: const Icon(Icons.fact_check_outlined),
+                        title: Text(question.hasAnswer ? 'Cevabı düzenle' : 'Cevap ve çözüm ekle'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
                     PopupMenuItem(
                       value: 'delete',
                       child: ListTile(
@@ -895,7 +907,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
 
     snackBarController.closed.then((reason) {
       if (reason != SnackBarClosedReason.action) {
-        provider.hardDeleteQuestion(question.id!, question.imagePath);
+        provider.hardDeleteQuestion(question.id!, question.imagePath, solutionImagePath: question.solutionImagePath);
       }
     });
   }

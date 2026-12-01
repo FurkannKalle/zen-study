@@ -31,7 +31,7 @@ class BackupContents {
 ///   manifest.json  -> uygulama kimliği, yedek biçim sürümü, şema sürümü
 ///   questions.json -> questions tablosunun satırları (imagePath = dosya ismi)
 ///   prefs.json     -> [prefKeys] içindeki SharedPreferences değerleri
-///   images/        -> soru görselleri
+///   images/        -> soru ve çözüm görselleri
 class BackupService {
   BackupService._();
 
@@ -63,6 +63,16 @@ class BackupService {
 
   static String _fileName(String path) => path.split('/').last.split('\\').last;
 
+  /// Yedeğe girecek görsel dosya isimleri: soru fotoğrafı ve varsa çözüm fotoğrafı
+  static Set<String> imageFileNamesOf(List<Map<String, dynamic>> rows) {
+    return {
+      for (final row in rows) ...[
+        _fileName(row['imagePath'] as String),
+        if (row['solutionImagePath'] is String) _fileName(row['solutionImagePath'] as String),
+      ],
+    };
+  }
+
   // --- DIŞA AKTARMA ---
 
   /// Yedek zip'ini geçici klasörde oluşturur ve dosyayı döner (paylaşım menüsüne verilir)
@@ -73,7 +83,12 @@ class BackupService {
     final prefs = await SharedPreferences.getInstance();
 
     final questions = rows
-        .map((row) => {...row, 'imagePath': _fileName(row['imagePath'] as String)})
+        .map((row) => {
+              ...row,
+              'imagePath': _fileName(row['imagePath'] as String),
+              if (row['solutionImagePath'] is String)
+                'solutionImagePath': _fileName(row['solutionImagePath'] as String),
+            })
         .toList();
 
     final prefsMap = <String, Object>{
@@ -81,9 +96,8 @@ class BackupService {
         if (prefs.get(key) != null) key: prefs.get(key)!,
     };
 
-    final imagePaths = questions
-        .map((q) => p.join(docsDir.path, q['imagePath'] as String))
-        .toSet()
+    final imagePaths = imageFileNamesOf(questions)
+        .map((name) => p.join(docsDir.path, name))
         .where((path) => File(path).existsSync())
         .toList();
 
