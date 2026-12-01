@@ -26,6 +26,8 @@ class AllQuestionsPage extends StatefulWidget {
 class _AllQuestionsPageState extends State<AllQuestionsPage> {
   static const int _maxPdfQuestions = 100;
   bool _isSelectionMode = false;
+  // Aktif (çalışılan) / Arşiv (öğrenilen) görünümü
+  bool _showArchived = false;
   List<Question> _selectedQuestions = [];
 
   @override
@@ -56,7 +58,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
           if (!_isSelectionMode)
             TextButton.icon(
               icon: const Icon(Icons.picture_as_pdf, size: 18),
-              label: const Text("PDF Oluştur", style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text("PDF oluştur", style: TextStyle(fontWeight: FontWeight.bold)),
               onPressed: () {
                 HapticFeedback.lightImpact();
                 setState(() {
@@ -71,19 +73,20 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
             TextButton(
               onPressed: () {
                 final provider = context.read<QuestionProvider>();
+                // Ekranda görünen (filtrelenmiş + Aktif/Arşiv) listeyi toptan seç
+                final visible = libraryView(provider.filteredQuestions, archived: _showArchived);
                 setState(() {
-                  // Ekranda görünen filtrelenmiş listeyi toptan seç
-                  if (_selectedQuestions.length == provider.filteredQuestions.length) {
+                  if (_selectedQuestions.length == visible.length) {
                     _selectedQuestions.clear();
                   } else {
-                    _selectedQuestions = List.from(provider.filteredQuestions);
+                    _selectedQuestions = List.from(visible);
                   }
                 });
               },
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.primary,
               ),
-              child: const Text("Tümünü Seç", style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text("Tümünü seç", style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           const SizedBox(width: 8),
         ],
@@ -103,12 +106,12 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                     Icon(Icons.photo_library_outlined, size: 80, color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.8)),
                     const SizedBox(height: 24),
                     const Text(
-                      "Kütüphane Boş",
+                      "Henüz soru yok",
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      "Henüz hiçbir soru eklemediniz.",
+                      "Yapamadığın soruların fotoğrafını çekerek kütüphaneni oluştur.",
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 16),
                     ),
@@ -132,11 +135,32 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
               );
             }
             final subjects = provider.filterSubjects;
-            final questions = provider.filteredQuestions;
+            final questions = libraryView(provider.filteredQuestions, archived: _showArchived);
             final categories = ['Tümü', ...provider.uniqueCategories];
+            final archivedTotal = libraryView(provider.allQuestions, archived: true).length;
+            final activeTotal = provider.allQuestions.length - archivedTotal;
 
             return Column(
               children: [
+                // Aktif (çalışılan) / Arşiv (öğrenilen) geçişi
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment(value: false, label: Text('Aktif ($activeTotal)'), icon: const Icon(Icons.style_outlined)),
+                        ButtonSegment(value: true, label: Text('Arşiv ($archivedTotal)'), icon: const Icon(Icons.inventory_2_outlined)),
+                      ],
+                      selected: {_showArchived},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (selection) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _showArchived = selection.first);
+                      },
+                    ),
+                  ),
+                ),
                 // Yatay Kaydırılabilir ChoiceChip (Ders Filtresi)
                 Container(
                   height: 60,
@@ -208,9 +232,11 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       },
                     ),
                   ),
-                // GridView Alanı
+                // GridView Alanı (görünüm boşsa nedenine göre mesaj)
                 Expanded(
-                  child: GridView.builder(
+                  child: questions.isEmpty
+                      ? _buildEmptyView(activeTotal: activeTotal, archivedTotal: archivedTotal)
+                      : GridView.builder(
                     padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
@@ -255,7 +281,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Theme.of(context).scaffoldBackgroundColor,
               icon: const Icon(Icons.picture_as_pdf),
-              label: Text('Özel Deneme Oluştur (${_selectedQuestions.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+              label: Text('Deneme oluştur (${_selectedQuestions.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
             )
           : null,
     );
@@ -285,7 +311,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Sayfa Düzeni ve Sınav Başlığı',
+                        'Deneme Ayarları',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
                         textAlign: TextAlign.center,
                       ),
@@ -293,7 +319,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       TextField(
                         controller: titleController,
                         decoration: InputDecoration(
-                          labelText: "Sınav Başlığı (İsteğe Bağlı)",
+                          labelText: "Deneme başlığı (isteğe bağlı)",
                           hintText: "Örn: TYT Matematik Zor Sorular",
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -320,7 +346,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       const SizedBox(height: 8),
                       _buildLayoutOption(
                         context: bottomSheetContext,
-                        title: 'Sayfada 1 Soru (Büyük)',
+                        title: 'Sayfa başına 1 soru (büyük)',
                         icon: Icons.crop_square,
                         pdfValue: 1,
                         titleController: titleController,
@@ -329,7 +355,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       ),
                       _buildLayoutOption(
                         context: bottomSheetContext,
-                        title: 'Sayfada 2 Soru',
+                        title: 'Sayfa başına 2 soru',
                         icon: Icons.view_agenda_outlined,
                         pdfValue: 2,
                         titleController: titleController,
@@ -338,7 +364,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       ),
                       _buildLayoutOption(
                         context: bottomSheetContext,
-                        title: 'Sayfada 3 Soru',
+                        title: 'Sayfa başına 3 soru',
                         icon: Icons.view_list_outlined,
                         pdfValue: 3,
                         titleController: titleController,
@@ -347,7 +373,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       ),
                       _buildLayoutOption(
                         context: bottomSheetContext,
-                        title: 'Sayfada 4 Soru (Izgara/Küçük)',
+                        title: 'Sayfa başına 4 soru (küçük)',
                         icon: Icons.grid_view,
                         pdfValue: 4,
                         titleController: titleController,
@@ -390,7 +416,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
               children: [
                 CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 20),
-                const Text("PDF Oluşturuluyor..."),
+                const Text("PDF hazırlanıyor…"),
               ],
             ),
           ),
@@ -410,7 +436,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Denemen hazır 🎉 ${finalQuestions.length} soruluk PDF oluşturuldu.',
+              'Deneme hazır: ${finalQuestions.length} soruluk PDF oluşturuldu.',
               style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
             ),
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -423,7 +449,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
       Sentry.captureException(e, stackTrace: stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('PDF oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.')),
+          const SnackBar(content: Text('PDF oluşturulamadı. Lütfen tekrar dene.')),
         );
       }
     } finally {
@@ -572,14 +598,15 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      _buildTimeRemainingWidget(question.nextReviewDate),
+                      // Arşivdeki soruların tekrar zamanı yok: "Öğrenildi" gösterilir
+                      if (question.isLearned != 0) _buildLearnedBadge() else _buildTimeRemainingWidget(question.nextReviewDate),
                     ],
                   ),
                 ),
               ],
             ),
             // Kart menüsü (Sağ üst - seçim modunda değilse). Önceki ~30px silme düğmesi yanlışlıkla
-            // basılmaya çok açıktı; silme artık menüde ve "Geri Al" SnackBar'ı korunuyor.
+            // basılmaya çok açıktı; silme artık menüde ve "Geri al" SnackBar'ı korunuyor.
             if (!_isSelectionMode)
               Positioned(
                 top: 0,
@@ -601,6 +628,10 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         _isSelectionMode = true;
                         _selectedQuestions.add(question);
                       });
+                    } else if (value == 'archive') {
+                      _archiveFromLibrary(question);
+                    } else if (value == 'unarchive') {
+                      _unarchiveFromLibrary(question);
                     } else if (value == 'delete') {
                       _handleSoftDelete(context, question);
                     }
@@ -614,6 +645,25 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
+                    // Arşiv: bilinen soru tekrarlardan çıkar / arşivden geri döner
+                    if (question.isLearned == 0)
+                      const PopupMenuItem(
+                        value: 'archive',
+                        child: ListTile(
+                          leading: Icon(Icons.inventory_2_outlined),
+                          title: Text('Öğrendim, arşive kaldır'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      )
+                    else
+                      const PopupMenuItem(
+                        value: 'unarchive',
+                        child: ListTile(
+                          leading: Icon(Icons.unarchive_outlined),
+                          title: Text('Arşivden çıkar'),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
                     PopupMenuItem(
                       value: 'delete',
                       child: ListTile(
@@ -698,6 +748,95 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     );
   }
 
+  /// Aktif/Arşiv görünümü boşken: neden boş olduğunu ve ne yapılabileceğini söyler
+  Widget _buildEmptyView({required int activeTotal, required int archivedTotal}) {
+    final IconData icon;
+    final String title;
+    final String body;
+    if (_showArchived && archivedTotal == 0) {
+      icon = Icons.inventory_2_outlined;
+      title = 'Arşivin boş';
+      body = 'Artık bildiğin soruları kartın ⋮ menüsünden ya da tekrar ekranındaki '
+          '"Bu soruyu artık biliyorum" düğmesiyle buraya kaldırabilirsin.';
+    } else if (!_showArchived && activeTotal == 0) {
+      icon = Icons.emoji_events_outlined;
+      title = 'Tüm sorularını öğrendin';
+      body = 'Arşivde $archivedTotal soru var. Yeni sorular ekleyerek devam edebilirsin.';
+    } else {
+      icon = Icons.filter_alt_off_outlined;
+      title = 'Bu filtrede soru yok';
+      body = 'Farklı bir ders ya da etiket seçmeyi dene.';
+    }
+
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)),
+            const SizedBox(height: 16),
+            Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: onSurface)),
+            const SizedBox(height: 8),
+            Text(body, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: onSurface.withValues(alpha: 0.7))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLearnedBadge() {
+    final color = Theme.of(context).colorScheme.primary;
+    return Row(
+      children: [
+        Icon(Icons.check_circle, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text('Öğrenildi', style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  void _showUndoSnack(String message, VoidCallback onUndo) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        action: SnackBarAction(label: 'Geri al', onPressed: onUndo),
+      ));
+  }
+
+  Future<void> _archiveFromLibrary(Question question) async {
+    final provider = context.read<QuestionProvider>();
+    HapticFeedback.mediumImpact();
+    try {
+      final before = await provider.archiveQuestion(question);
+      if (!mounted) return;
+      _showUndoSnack('Arşive kaldırıldı. Bu soru artık tekrarlarında çıkmayacak.', () => provider.restoreQuestionState(before));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Soru arşive kaldırılamadı. Lütfen tekrar dene.')));
+      }
+    }
+  }
+
+  Future<void> _unarchiveFromLibrary(Question question) async {
+    final provider = context.read<QuestionProvider>();
+    final before = provider.questionById(question.id) ?? question;
+    HapticFeedback.mediumImpact();
+    try {
+      await provider.unarchiveQuestion(question);
+      if (!mounted) return;
+      _showUndoSnack('Arşivden çıkarıldı. Bugünkü tekrarlarına eklendi.', () => provider.restoreQuestionState(before));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Soru arşivden çıkarılamadı. Lütfen tekrar dene.')));
+      }
+    }
+  }
+
   void _handleSoftDelete(BuildContext context, Question question) {
     final provider = context.read<QuestionProvider>();
     provider.softDeleteQuestion(question);
@@ -713,7 +852,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
-          label: 'GERİ AL',
+          label: 'Geri al',
           textColor: AppConstants.hardColor,
           onPressed: () {
             provider.undoDelete();

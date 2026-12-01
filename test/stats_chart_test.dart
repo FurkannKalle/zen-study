@@ -57,7 +57,8 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider(
       create: (_) => QuestionProvider(),
-      child: const MaterialApp(home: StatsPage()),
+      // Tema yazı tipini vermezsek yüklenen Quicksand kullanılmaz
+      child: MaterialApp(theme: ThemeData(fontFamily: 'Quicksand'), home: const StatsPage()),
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
