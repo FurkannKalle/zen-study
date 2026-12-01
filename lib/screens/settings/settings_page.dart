@@ -92,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     } else {
       // Bildirimleri kapat
-      NotificationService.instance.cancelAllNotifications();
+      NotificationService.instance.cancelDailyReminder();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
            const SnackBar(content: Text('Hatırlatıcı kapatıldı.')),

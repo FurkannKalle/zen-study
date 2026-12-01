@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:confetti/confetti.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../providers/question_provider.dart';
 import '../../services/focus_service.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/scratchpad_overlay.dart';
 import '../../widgets/hold_to_confirm_button.dart';
 
@@ -398,9 +400,12 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     Padding(
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
-                        focusService.isBreakTime 
+                        focusService.isBreakTime
                             ? 'Gözlerini ekrandan ayırıp biraz dinlen.'
-                            : 'Uygulamadan ayrılırsan seans 10 saniye sonra sona erer.',
+                            // Kilit yalnızca Android'de algılanıyor (MainActivity "zen/device" kanalı)
+                            : (defaultTargetPlatform == TargetPlatform.android
+                                ? 'Ekranı kilitleyebilirsin. Başka uygulamaya geçersen seans 10 saniye sonra sona erer.'
+                                : 'Uygulamadan ayrılırsan seans 10 saniye sonra sona erer.'),
                         style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: textColor),
                         textAlign: TextAlign.center,
                       ),
@@ -544,8 +549,13 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
 
                 if (!focusService.isRunning)
                   ElevatedButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
                       HapticFeedback.lightImpact();
+                      // Kilit ekranındaki sayaç için bildirim izni: henüz sorulmadıysa bir kez, sayaç
+                      // başlamadan önce (izin penceresi uygulamayı arka plana atıp seansı bitirmesin).
+                      // Reddedilirse seans yine başlar, yalnızca kilit ekranında görünmez.
+                      await NotificationService.instance.requestPermissionsOnce();
+                      if (!context.mounted || focusService.isRunning) return;
                       if (focusService.isBreakTime) {
                         focusService.startTimer(); // Direkt başlat (Breathe pass)
                       } else {
