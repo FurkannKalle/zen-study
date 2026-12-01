@@ -644,7 +644,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Son tekrardaki zorluk: aralık 1 gün = Zor, 3 = Orta, 7 = Kolay; hiç tekrar edilmediyse Yeni
+  /// Son tekrardaki zorluk: aralık 1 gün = Zor, 3 = Orta, 7+ = Kolay (bkz. nextReviewInterval); hiç tekrar edilmediyse Yeni
   ({String label, Color color}) _difficultyOf(Question question, BuildContext context) {
     if (question.reviewCount == 0) {
       return (label: 'Yeni', color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5));

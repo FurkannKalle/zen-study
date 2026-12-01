@@ -144,6 +144,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('"Tekrar et" görünen aktif soruları sayar, ders filtresine uyar, Arşiv\'de çıkmaz', (tester) async {
+      await pumpLibrary(tester, [
+        q(1, subject: 'Fizik'),
+        q(2, subject: 'Kimya'),
+        q(3, subject: 'Fizik', isLearned: 1),
+      ]);
+      expect(find.text('Tekrar et (2)'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Fizik'));
+      await tester.pump();
+      expect(find.text('Tekrar et (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Arşiv (1)'));
+      await tester.pumpAndSettle(); // düğme kısa bir çıkış animasyonuyla kaybolur
+      expect(find.textContaining('Tekrar et'), findsNothing);
+    });
+
+    testWidgets('"Tekrar et" sırası gelmemiş soruları da tekrar ekranında açar', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      // Tarihi ileride: ana sayfanın "bugün" listesinde yok, kütüphaneden yine de tekrar edilebilir
+      final future = DateTime.now().add(const Duration(days: 20)).toIso8601String();
+      final provider = QuestionProvider()
+        ..setQuestionsForTest(all: [q(1, nextReviewDate: future), q(2, nextReviewDate: future)]);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: provider),
+          ChangeNotifierProvider(create: (_) => StreakProvider()),
+        ],
+        child: const MaterialApp(home: AllQuestionsPage()),
+      ));
+      await tester.pump();
+
+      await tester.tap(find.text('Tekrar et (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('her soru öğrenilmişse Aktif görünüm kutlar', (tester) async {
       await pumpLibrary(tester, [q(1, isLearned: 1), q(2, isLearned: 1)]);
       expect(find.text('Tüm sorularını öğrendin'), findsOneWidget);
