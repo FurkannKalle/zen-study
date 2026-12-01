@@ -36,6 +36,18 @@ class FocusSession {
   }
 }
 
+/// Gün gün tamamlanan odak dakikaları (çalışma takvimi); anahtar o günün gece yarısı.
+/// Yarıda kalan seanslar diğer grafiklerde olduğu gibi sayılmaz.
+Map<DateTime, int> dailyFocusMinutes(Iterable<FocusSession> sessions) {
+  final result = <DateTime, int>{};
+  for (final s in sessions) {
+    if (!s.isSuccess) continue;
+    final day = DateTime(s.date.year, s.date.month, s.date.day);
+    result[day] = (result[day] ?? 0) + s.durationMinutes;
+  }
+  return result;
+}
+
 class StatsService extends ChangeNotifier {
   static final StatsService instance = StatsService._internal();
 
@@ -79,6 +91,8 @@ class StatsService extends ChangeNotifier {
     }
     return dailyMinutes;
   }
+
+  Map<DateTime, int> get focusMinutesByDay => dailyFocusMinutes(_sessions);
 
   int get totalFocusMinutes {
     return _sessions

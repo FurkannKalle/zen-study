@@ -7,6 +7,7 @@ import '../../models/question_model.dart';
 import '../../services/stats_service.dart';
 import '../../providers/question_provider.dart';
 import '../review/review_page.dart';
+import '../../widgets/study_calendar.dart';
 
 /// Grafik dilimleri: değere göre büyükten küçüğe. [maxSlices]'tan fazla kalem varsa en büyük
 /// (maxSlices - 1) tanesi gösterilir, kalanlar tek bir "Diğer" diliminde toplanır.
@@ -164,6 +165,8 @@ class _StatsPageState extends State<StatsPage> {
                   _buildSubjectChart(context, stats),
                   const SizedBox(height: 32),
                   _buildDailyBarChart(context, stats),
+                  const SizedBox(height: 32),
+                  StudyCalendar(minutesByDay: stats.focusMinutesByDay),
                   const SizedBox(height: 32),
                   _buildPersonalForest(context, stats),
                   const SizedBox(height: 32),
