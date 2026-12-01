@@ -33,6 +33,9 @@ int nextReviewInterval(int currentInterval, int difficulty) {
   return easyIntervalSteps.last;
 }
 
+/// Son tekrarda "Zor" denmiş mi (aralık 1 gün yalnızca Zor'dan gelir; hiç tekrar edilmemiş soru Yeni'dir)
+bool lastMarkedHard(Question question) => question.reviewCount > 0 && question.interval <= 1;
+
 /// Art arda ikinci "Kolay"da arşiv nazikçe önerilir. Aralığı 7 gün ve üstü olan bir soru en son
 /// "Kolay" işaretlenmiştir (7+ gün yalnızca Kolay'dan gelir, bkz. [nextReviewInterval]).
 bool shouldSuggestArchive(Question beforeReview, int difficulty) {

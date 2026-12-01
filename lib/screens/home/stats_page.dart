@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:confetti/confetti.dart';
 import 'package:provider/provider.dart';
+import '../../models/question_model.dart';
 import '../../services/stats_service.dart';
 import '../../providers/question_provider.dart';
+import '../review/review_page.dart';
 
 /// Grafik dilimleri: değere göre büyükten küçüğe. [maxSlices]'tan fazla kalem varsa en büyük
 /// (maxSlices - 1) tanesi gösterilir, kalanlar tek bir "Diğer" diliminde toplanır.
@@ -16,6 +19,49 @@ List<MapEntry<String, int>> groupForChart(Map<String, int> distribution, {int ma
   final top = sorted.take(maxSlices - 1).toList();
   final otherTotal = sorted.skip(maxSlices - 1).fold(0, (sum, e) => sum + e.value);
   return [...top, MapEntry('Diğer', otherTotal)];
+}
+
+/// Bir konunun özeti: aktif (arşivde olmayan) soruları ve en son "Zor" denenlerin sayısı
+class TopicStruggle {
+  final String subject;
+  final String topic;
+  final List<Question> questions; // en yeni önce
+  final int hardCount;
+
+  const TopicStruggle({required this.subject, required this.topic, required this.questions, required this.hardCount});
+
+  int get count => questions.length;
+}
+
+/// Türkçe büyük/küçük harf ve fazla boşluk farkı aynı konuyu ikiye bölmesin ("Işık" = "ışık")
+String _topicKey(String topic) =>
+    topic.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+
+/// En çok zorlandığın konular: arşivdekiler hariç, ders + konu bazında. Önce en son "Zor" denen
+/// soru sayısına, sonra soru sayısına, eşitlikte en yeni soruya göre sıralanır. Tek sorulu ve hiç
+/// "Zor" denmemiş konular alınmaz ki liste rastgele konularla dolmasın.
+List<TopicStruggle> hardestTopics(List<Question> questions, {int limit = 5}) {
+  final groups = <String, List<Question>>{};
+  for (final q in questions) {
+    if (q.isLearned != 0 || q.topic.trim().isEmpty) continue;
+    groups.putIfAbsent('${q.subject}\u0000${_topicKey(q.topic)}', () => []).add(q);
+  }
+
+  final topics = <TopicStruggle>[];
+  for (final group in groups.values) {
+    group.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final hard = group.where(lastMarkedHard).length;
+    if (group.length < 2 && hard == 0) continue;
+    // Görünen ad, en son eklenen sorudaki yazılış
+    topics.add(TopicStruggle(subject: group.first.subject, topic: group.first.topic.trim(), questions: group, hardCount: hard));
+  }
+
+  topics.sort((a, b) {
+    if (a.hardCount != b.hardCount) return b.hardCount.compareTo(a.hardCount);
+    if (a.count != b.count) return b.count.compareTo(a.count);
+    return b.questions.first.createdAt.compareTo(a.questions.first.createdAt);
+  });
+  return topics.take(limit).toList();
 }
 
 class StatsPage extends StatefulWidget {
@@ -708,6 +754,97 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
+  /// Kütüphane sekmesi: en çok zorlandığın konular; konuya dokununca o konunun soruları tekrar edilir
+  Widget _buildHardestTopicsCard(BuildContext context, List<TopicStruggle> topics) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'En Çok Zorlandığın Konular',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: onSurface),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            topics.isEmpty
+                ? 'Bir konudan birden fazla soru ekledikçe ya da tekrar ederken "Zor" dedikçe burada görünür.'
+                : 'En son "Zor" dediğin ve en çok soru eklediğin konular. Dokununca o konuyu tekrar edersin.',
+            style: TextStyle(fontSize: 13, height: 1.4, color: onSurface.withValues(alpha: 0.7)),
+          ),
+          const SizedBox(height: 8),
+          if (topics.isEmpty) const SizedBox(height: 8),
+          for (var i = 0; i < topics.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: onSurface.withValues(alpha: 0.08)),
+            _buildTopicRow(context, topics[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopicRow(BuildContext context, TopicStruggle topic) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final onSurface = colorScheme.onSurface;
+    const tabular = [FontFeature.tabularFigures()];
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ReviewPage(questions: topic.questions)),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    topic.topic,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${topic.subject} · ${topic.count} soru',
+                    style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7), fontFeatures: tabular),
+                  ),
+                ],
+              ),
+            ),
+            if (topic.hardCount > 0) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colorScheme.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${topic.hardCount} Zor',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colorScheme.error, fontFeatures: tabular),
+                ),
+              ),
+            ],
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, color: onSurface.withValues(alpha: 0.45)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildLibraryTab(BuildContext context) {
     return Consumer<QuestionProvider>(
       builder: (context, provider, child) {
@@ -825,7 +962,12 @@ class _StatsPageState extends State<StatsPage> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  
+
+                  if (totalCount > 0) ...[
+                    _buildHardestTopicsCard(context, hardestTopics(allQuestions)),
+                    const SizedBox(height: 32),
+                  ],
+
                   // Kütüphane notu
                   Container(
                     padding: const EdgeInsets.all(20),
