@@ -10,6 +10,7 @@ import '../onboarding/exam_selection_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/backup_service.dart';
 import '../../services/stats_service.dart';
 import '../../providers/theme_provider.dart';
@@ -24,11 +25,23 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   bool _isNotificationEnabled = true;
   TimeOfDay? _notificationTime;
+  // pubspec.yaml'daki sürüm; elle yazılınca yeni sürümde eski kalıyordu
+  String? _version;
 
   @override
   void initState() {
     super.initState();
     _loadNotificationSettings();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = info.version);
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
   }
 
   Future<void> _loadNotificationSettings() async {
@@ -130,8 +143,8 @@ class _SettingsPageState extends State<SettingsPage> {
     bool launched = false;
     try {
       launched = await launchUrl(url, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      debugPrint('Could not launch $url: $e');
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
     }
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -242,12 +255,16 @@ class _SettingsPageState extends State<SettingsPage> {
       questionProvider.setFilter('Tümü');
       questionProvider.setCategoryFilter('Tümü');
       await questionProvider.loadUserExam();
-      await questionProvider.loadDueQuestions();
-      await questionProvider.loadAllQuestions(); // Bildirimi yeniden kurar, eski görselleri temizler
+      // İki listeyi yeniden okur; bildirimi yeniden kurar, eski görselleri temizler
+      await questionProvider.retryLoad();
       await StatsService.instance.reload();
       await themeProvider.reload();
       await streakProvider.checkStreak(); // Widget'ı da günceller
       await _loadNotificationSettings();
+      // Okuma hatası artık fırlatılmıyor (ana sayfada "Tekrar dene" çıkar); kullanıcıya başarı denmesin
+      if (questionProvider.loadFailed) {
+        message = 'Geri yükleme sırasında bir hata oluştu. Lütfen tekrar dene.';
+      }
     } on BackupException catch (e) {
       message = e.message;
     } catch (e, stack) {
@@ -295,7 +312,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 8),
             // Version
             Text(
-              'Sürüm 1.0.0',
+              _version == null ? '' : 'Sürüm $_version',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.grey.shade600,
               ),

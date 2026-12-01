@@ -39,6 +39,27 @@ void main() {
     expect(find.text('Pzt'), findsOneWidget);
   });
 
+  testWidgets('veritabanı okunamazsa ana sayfa boş kütüphane yerine tekrar dene gösterir', (tester) async {
+    final provider = QuestionProvider();
+    // Testte sqflite eklentisi yok: okuma gerçekten hata verir (hata yutulmaz, işaretlenir)
+    await tester.runAsync(() => provider.loadAllQuestions());
+    expect(provider.loadFailed, isTrue);
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: provider),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => StreakProvider()),
+      ],
+      child: const MaterialApp(home: HomePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Tekrar dene'), findsOneWidget);
+    expect(find.text('İlk sorunu ekle'), findsNothing);
+  });
+
   testWidgets('boş kütüphanede Tüm Sorular sayfası ilk soruya yönlendirir', (tester) async {
     await tester.pumpWidget(wrap(const AllQuestionsPage()));
     await tester.pumpAndSettle();

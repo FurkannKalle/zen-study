@@ -165,6 +165,18 @@ class QuestionProvider with ChangeNotifier {
     }).toList();
   }
 
+  // Veritabanı okunamadıysa ana sayfa "Henüz soru eklemedin" yerine "Tekrar dene" gösterir
+  bool _loadFailed = false;
+  bool get loadFailed => _loadFailed;
+
+  /// Ana sayfadaki "Tekrar dene": iki listeyi de yeniden okur
+  Future<void> retryLoad() async {
+    _loadFailed = false;
+    notifyListeners();
+    await loadDueQuestions();
+    await loadAllQuestions();
+  }
+
   Future<void> loadDueQuestions() async {
     _activeLoads++;
     notifyListeners();
@@ -173,6 +185,10 @@ class QuestionProvider with ChangeNotifier {
       final rawQuestions = await DatabaseHelper.instance.getDueQuestions();
       final directory = await getApplicationDocumentsDirectory();
       _dueQuestions = _withAbsolutePaths(rawQuestions, directory.path);
+    } catch (e, stack) {
+      // Hata yutulmaz: raporlanır ve ekranda tekrar deneme sunulur (eski liste korunur)
+      _loadFailed = true;
+      Sentry.captureException(e, stackTrace: stack);
     } finally {
       // DB hatasında da spinner sonsuza kadar dönmesin
       _activeLoads--;
@@ -188,6 +204,11 @@ class QuestionProvider with ChangeNotifier {
       final rawQuestions = await DatabaseHelper.instance.getAllQuestions();
       final directory = await getApplicationDocumentsDirectory();
       _allQuestions = _withAbsolutePaths(rawQuestions, directory.path);
+    } catch (e, stack) {
+      _loadFailed = true;
+      Sentry.captureException(e, stackTrace: stack);
+      // Liste okunamadıysa çöp toplayıcı çalışmamalı: eksik listeyle gerçek görselleri silebilir
+      return;
     } finally {
       // DB hatasında da spinner sonsuza kadar dönmesin
       _activeLoads--;

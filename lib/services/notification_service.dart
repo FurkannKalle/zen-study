@@ -54,6 +54,22 @@ class NotificationService {
     );
   }
 
+  // Cihaza özgü (izin durumu telefona bağlı), bu yüzden BackupService.prefKeys'e girmez
+  static const String _permissionAskedPref = 'notification_permission_asked';
+
+  /// Hatırlatıcı iznini yalnızca bir kez, ilgili an geldiğinde (ilk soru kaydedilince) ister.
+  /// Kullanıcı reddederse tekrar sorulmaz; Ayarlar'daki hatırlatıcı anahtarı yine izin ister.
+  Future<void> requestPermissionsOnce() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_permissionAskedPref) ?? false) return;
+      await prefs.setBool(_permissionAskedPref, true);
+      await requestPermissions();
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
+  }
+
   /// İzin verildiyse true döner. Sonuç null ise (ör. Android 12 ve altı, izin gerekmez) verilmiş sayılır.
   Future<bool> requestPermissions() async {
     bool? granted;

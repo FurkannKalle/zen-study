@@ -134,8 +134,9 @@ class StreakProvider with ChangeNotifier {
       
       await HomeWidget.saveWidgetData<String>('weekly_stats', jsonPayload);
       await HomeWidget.updateWidget(name: 'ZenWidgetProvider', iOSName: 'ZenWidget');
-    } catch (e) {
-      debugPrint('Home Widget Error: $e');
+    } catch (e, stack) {
+      // Widget güncellenemezse uygulama etkilenmez; yalnızca raporlanır
+      Sentry.captureException(e, stackTrace: stack);
     }
   }
 }
