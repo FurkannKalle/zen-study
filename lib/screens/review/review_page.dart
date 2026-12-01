@@ -313,9 +313,12 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   /// Sürüklerken kartın üzerinde beliren Zor / Orta / Kolay etiketi
-  Widget? _buildSwipeHint(int percentX, int percentY) {
+  Widget? _buildSwipeHint(Question question, int percentX, int percentY) {
     final hint = swipeHintFor(percentX, percentY);
     if (hint == null) return null;
+    // Bu kartın bu seçimle kaç gün sonra döneceği (Kolay art arda dedikçe uzar)
+    final days = nextReviewInterval(question.interval, hint.difficulty);
+    final when = days == 1 ? 'Yarın tekrar' : '$days gün sonra';
 
     final Color color;
     final String label;
@@ -346,9 +349,18 @@ class _ReviewPageState extends State<ReviewPage> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
-            child: Text(
-              label,
-              style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                ),
+                Text(
+                  when,
+                  style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ),
         ),
@@ -464,7 +476,7 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   Widget _buildCardWidget(Question question, [int percentX = 0, int percentY = 0]) {
-    final swipeHint = _buildSwipeHint(percentX, percentY);
+    final swipeHint = _buildSwipeHint(question, percentX, percentY);
     return Container(
       // Key ile sarmak, swiper'ın kartları birbirinden net olarak ayırmasını sağlar. 
       key: ValueKey(question.id),

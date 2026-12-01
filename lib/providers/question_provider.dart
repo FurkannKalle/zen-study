@@ -17,8 +17,24 @@ bool isDueForReview(Question question, DateTime now) {
   return due != null && !due.isAfter(now);
 }
 
-/// Art arda ikinci "Kolay"da arşiv nazikçe önerilir. Aralığı 7 gün olan bir soru en son
-/// "Kolay" işaretlenmiştir (yalnızca Kolay 7 gün verir).
+/// Kolay işaretlendikçe uzayan aralıklar (gün)
+const List<int> easyIntervalSteps = [7, 14, 30, 60];
+
+/// Tekrardan sonraki aralık (gün). Zor her zaman 1, Orta her zaman 3 gün; art arda "Kolay"
+/// dedikçe aralık 7 → 14 → 30 → 60 diye uzar, böylece bilinen sorular giderek seyrekleşir.
+/// Aralık son zorluğu da anlatır (1 = Zor, 3 = Orta, 7+ = Kolay): ana sayfadaki etiket ve
+/// [shouldSuggestArchive] buna dayanır, bu yüzden Zor/Orta değerleri sabit kalmalı.
+int nextReviewInterval(int currentInterval, int difficulty) {
+  if (difficulty == 0) return 1;
+  if (difficulty == 1) return 3;
+  for (final step in easyIntervalSteps) {
+    if (step > currentInterval) return step;
+  }
+  return easyIntervalSteps.last;
+}
+
+/// Art arda ikinci "Kolay"da arşiv nazikçe önerilir. Aralığı 7 gün ve üstü olan bir soru en son
+/// "Kolay" işaretlenmiştir (7+ gün yalnızca Kolay'dan gelir, bkz. [nextReviewInterval]).
 bool shouldSuggestArchive(Question beforeReview, int difficulty) {
   return difficulty == 2 &&
       beforeReview.isLearned == 0 &&
@@ -253,22 +269,15 @@ class QuestionProvider with ChangeNotifier {
 
   // Zorluk: { 0: Zordu, 1: Orta, 2: Kolaydı }
   Future<void> reviewQuestion(Question question, int difficultyOption) async {
-    DateTime nextDate = DateTime.parse(question.nextReviewDate);
-    
-    int newInterval = question.interval;
+    final int newInterval = nextReviewInterval(question.interval, difficultyOption);
     double newEaseFactor = question.easeFactor;
     int isLearned = question.isLearned;
 
     if (difficultyOption == 0) { // Zordu
-      newInterval = 1; 
       newEaseFactor = (newEaseFactor - 0.2).clamp(1.3, 5.0);
-    } else if (difficultyOption == 1) { // Orta
-      newInterval = 3; 
-    } else { // Kolaydı
-      newInterval = 7; 
     }
 
-    nextDate = DateTime.now().add(Duration(days: newInterval));
+    final DateTime nextDate = DateTime.now().add(Duration(days: newInterval));
     
     final updatedQuestion = question.copyWith(
       nextReviewDate: nextDate.toIso8601String(),

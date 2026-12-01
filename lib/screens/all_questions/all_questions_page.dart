@@ -12,6 +12,7 @@ import '../../services/pdf_service.dart';
 import '../../services/stats_service.dart';
 import 'pdf_reorder_page.dart';
 import '../add_question/add_question_page.dart';
+import '../review/review_page.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AllQuestionsPage extends StatefulWidget {
@@ -237,7 +238,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                   child: questions.isEmpty
                       ? _buildEmptyView(activeTotal: activeTotal, archivedTotal: archivedTotal)
                       : GridView.builder(
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+                    // Alttaki "Tekrar et" / "Deneme oluştur" düğmesi son satırın üstüne binmesin
+                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 96),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: 16,
@@ -283,7 +285,31 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
               icon: const Icon(Icons.picture_as_pdf),
               label: Text('Deneme oluştur (${_selectedQuestions.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
             )
-          : null,
+          : _isSelectionMode
+              ? null
+              : _buildReviewFab(context, context.watch<QuestionProvider>()),
+    );
+  }
+
+  /// Ekranda görünen (seçili ders/etiket, Aktif) soruları sırası gelmeden tekrar et; ör. sınavdan
+  /// önce bir dersin hepsini gözden geçirmek için. İşaretlemeler normal tekrar gibi kaydedilir.
+  Widget? _buildReviewFab(BuildContext context, QuestionProvider provider) {
+    // Arşivdekiler zaten biliniyor; tekrara almak için önce arşivden çıkarılır
+    if (_showArchived) return null;
+    final visible = libraryView(provider.filteredQuestions, archived: false);
+    if (visible.isEmpty) return null;
+    return FloatingActionButton.extended(
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => ReviewPage(questions: visible)),
+        );
+      },
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      foregroundColor: Theme.of(context).scaffoldBackgroundColor,
+      icon: const Icon(Icons.replay),
+      label: Text('Tekrar et (${visible.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
     );
   }
 

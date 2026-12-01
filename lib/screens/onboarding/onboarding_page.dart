@@ -21,7 +21,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     },
     {
       "title": "Zamanı Gelince Tekrar Et",
-      "description": "Her soruyu zor, orta ya da kolay olarak işaretle. Soru 1, 3 ya da 7 gün sonra yeniden karşına çıkar.",
+      "description": "Her soruyu zor, orta ya da kolay olarak işaretle. Zor dediğin soru ertesi gün, orta dediğin 3 gün sonra gelir. Kolay buldukça aralık 7 günden 60 güne uzar.",
       "icon": Icons.event_repeat,
     },
     {
