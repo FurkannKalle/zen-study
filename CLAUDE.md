@@ -14,10 +14,13 @@ flutter run                      # debug on connected device/emulator
 dart analyze lib                 # lints: package:flutter_lints. `flutter analyze` crashes here (JSON FormatException, likely the non-ASCII "ı" in the project path)
 flutter test                     # all tests in test/ (widget_test.dart is only a placeholder); layout tests render screens at small sizes and fail on overflow
 flutter test test/widget_test.dart --plain-name "<test name>"   # single test
-flutter build appbundle --release   # needs android/key.properties for signing; R8 minify + resource shrinking on
+flutter build appbundle --release   # needs android/key.properties (upload keystore lives outside the repo); R8 minify + resource shrinking on
+flutter build apk --release --split-per-abi   # release APKs for device testing (arm64 = most phones)
 dart run flutter_launcher_icons     # regenerate icons from assets/app_icon.png
 dart run flutter_native_splash:create  # regenerate splash from pubspec config
 ```
+
+**Release builds and the project path:** the Dart AOT snapshotter (release only; debug builds are fine) cannot read paths with non-ASCII characters, and the project currently sits under `...\Soru Takip Mobil Uygulaması` ("ı"). Until the project is moved to an ASCII path, map the parent folder to a drive and build from there: `subst Z: "C:\Users\Ahmet Furkan Kalle\Desktop\Antigravity\Soru Takip Mobil Uygulaması"`, then run the build in `Z:\soru_takip_uygulamasi` (the mapping disappears on reboot; remove it with `subst Z: /D`). `android/app/proguard-rules.pro` needs `-dontwarn com.google.android.play.core.**`: Flutter's deferred-components code references Play Core, which the app doesn't ship, and R8 otherwise fails with "Missing class". Installing a release APK over a debug install fails (different signing key); uninstalling wipes app data, so export a backup first.
 
 ## Architecture
 
