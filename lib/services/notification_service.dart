@@ -115,15 +115,15 @@ class NotificationService {
     if (!(prefs.getBool('notifications_enabled') ?? true)) return;
 
     // 2. İlk çalma zamanı: saat geçtiyse ya da bugün zaten soru çözüldüyse yarın
-    // (bildirim "Bugün henüz soru çözmedin" diyor; çalışan öğrenciye yanlış söylemesin)
+    // (bildirim bugünkü tekrarı hatırlatıyor; o gün zaten çalışan öğrenciye boşuna gitmesin)
     final now = tz.TZDateTime.now(tz.local);
     final first = firstReminderTime(now, hour, minute, studiedToday: _studiedToday(prefs, now));
     final scheduledDate = tz.TZDateTime(tz.local, first.year, first.month, first.day, first.hour, first.minute);
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
       'daily_study_reminder',
-      'Günlük Zen Streak Hatırlatıcısı',
-      channelDescription: 'Öğrenciye her akşam serisini koruması için hatırlatıcı atar',
+      'Günlük hatırlatıcı',
+      channelDescription: 'Tekrar yapmadığın günlerde seçtiğin saatte hatırlatır',
       importance: Importance.high,
       priority: Priority.high,
       icon: '@mipmap/ic_launcher',
@@ -134,8 +134,8 @@ class NotificationService {
 
     await _notificationsPlugin.zonedSchedule(
       id: 0,
-      title: 'Serin Tepede! 🔥',
-      body: 'Bugün henüz soru çözmedin. Alevini canlı tutmak ve serini kaybetmemek için hemen birkaç soru gözden geçir!',
+      title: 'Bugünkü tekrarın seni bekliyor',
+      body: 'Serini sürdürmek için birkaç soruya göz at.',
       scheduledDate: scheduledDate,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

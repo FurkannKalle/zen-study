@@ -72,7 +72,7 @@ class _SettingsPageState extends State<SettingsPage> {
       await NotificationService.instance.scheduleDailyNotification(time.hour, time.minute);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-           const SnackBar(content: Text('Bildirimler başarıyla aktifleştirildi ⏰')),
+           const SnackBar(content: Text('Hatırlatıcı açıldı.')),
         );
       }
     } else {
@@ -80,7 +80,7 @@ class _SettingsPageState extends State<SettingsPage> {
       NotificationService.instance.cancelAllNotifications();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-           const SnackBar(content: Text('Hatırlatıcı kapatıldı 🔕')),
+           const SnackBar(content: Text('Hatırlatıcı kapatıldı.')),
         );
       }
     }
@@ -113,7 +113,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Hatırlatıcı saati ${newTime.format(context)} olarak ayarlandı',
+              'Hatırlatma saati ${newTime.format(context)} olarak ayarlandı.',
               style: TextStyle(color: colorScheme.onPrimary, fontWeight: FontWeight.bold),
             ),
             backgroundColor: colorScheme.primary,
@@ -171,7 +171,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _exportBackup() async {
-    _showProgressDialog('Yedek hazırlanıyor...');
+    _showProgressDialog('Yedek hazırlanıyor…');
     File? backupFile;
     try {
       backupFile = await BackupService.exportBackup();
@@ -221,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Geri Yükle'),
+            child: const Text('Geri yükle'),
           ),
         ],
       ),
@@ -233,8 +233,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final themeProvider = context.read<ThemeProvider>();
     final streakProvider = context.read<StreakProvider>();
 
-    _showProgressDialog('Yedek geri yükleniyor...');
-    String message = 'Yedek başarıyla geri yüklendi 🌿';
+    _showProgressDialog('Yedek geri yükleniyor…');
+    String message = 'Yedek geri yüklendi.';
     try {
       await BackupService.restoreBackup(path);
 
@@ -316,7 +316,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ListTile(
                           leading: Icon(Icons.notifications_active_outlined, color: theme.colorScheme.primary),
                           title: Text(
-                            'Günlük Çalışma Hatırlatıcısı',
+                            'Günlük Hatırlatıcı',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: theme.colorScheme.onSurface,
@@ -325,10 +325,10 @@ class _SettingsPageState extends State<SettingsPage> {
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Her gün çalışman için sana bildirim göndeririz.'),
+                              const Text('Tekrar yapmadığın günlerde seçtiğin saatte hatırlatır.'),
                               const SizedBox(height: 4),
                               Text(
-                                'Not: Xiaomi, Huawei gibi cihazlarda bildirimlerin zamanında gelmesi için yerel ayarlardan pil kısıtlamalarını (Optimizasyonu) kapatmanız gerekebilir.',
+                                'Xiaomi, Huawei gibi bazı telefonlarda bildirimin zamanında gelmesi için bu uygulamanın pil kısıtlamasını kapatman gerekebilir.',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontStyle: FontStyle.italic,
                                   color: Colors.grey.shade600,
@@ -358,7 +358,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   Icon(Icons.access_time_filled, size: 16, color: theme.colorScheme.primary.withValues(alpha: 0.7)),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Hatırlatıcı Saati: ${_notificationTime!.format(context)} (Değiştir)',
+                                    'Hatırlatma saati: ${_notificationTime!.format(context)} · Değiştir',
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
@@ -437,7 +437,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: Text(
                         context.watch<QuestionProvider>().selectedExam != null 
                             ? 'Seçili: ${context.watch<QuestionProvider>().selectedExam}' 
-                            : 'Hedef Seçilmedi',
+                            : 'Seçilmedi',
                       ),
                       trailing: const Icon(Icons.chevron_right, color: Colors.grey),
                       onTap: () {

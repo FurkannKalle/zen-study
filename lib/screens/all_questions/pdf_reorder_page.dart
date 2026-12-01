@@ -24,7 +24,7 @@ class _PdfReorderPageState extends State<PdfReorderPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Sıralamayı Ayarla', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+        title: Text('Soru Sırası', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
         backgroundColor: Theme.of(context).colorScheme.primary,
         iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
       ),
@@ -44,7 +44,7 @@ class _PdfReorderPageState extends State<PdfReorderPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    "Soruları basılı tutup sürükleyerek sınavdaki sıralamalarını değiştirebilirsiniz.",
+                    "Sırayı değiştirmek için soruyu basılı tutup sürükle.",
                     style: TextStyle(
                       fontSize: 13,
                       color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
@@ -100,7 +100,7 @@ class _PdfReorderPageState extends State<PdfReorderPage> {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
         icon: const Icon(Icons.arrow_forward),
-        label: const Text('Devam Et', style: TextStyle(fontWeight: FontWeight.bold)),
+        label: const Text('Devam et', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
     );
   }

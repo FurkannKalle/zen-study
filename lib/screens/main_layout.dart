@@ -59,14 +59,14 @@ class _MainLayoutState extends State<MainLayout> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          "Serüvene Ara mı Veriyorsun? 🍃",
+          "Çıkış",
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: Theme.of(context).colorScheme.primary,
           ),
         ),
         content: const Text(
-          "Uygulamadan çıkmak istediğine emin misin?",
+          "Uygulamadan çıkmak istiyor musun?",
           style: TextStyle(fontSize: 16),
         ),
         actions: [
@@ -82,7 +82,7 @@ class _MainLayoutState extends State<MainLayout> {
             onPressed: () {
               SystemNavigator.pop();
             },
-            child: const Text("Çıkış Yap"),
+            child: const Text("Çık"),
           ),
         ],
       ),
@@ -120,7 +120,7 @@ class _MainLayoutState extends State<MainLayout> {
           NavigationDestination(
             icon: Icon(Icons.spa_outlined),
             selectedIcon: Icon(Icons.spa),
-            label: 'Zen Odak',
+            label: 'Odak',
           ),
           NavigationDestination(
             icon: Icon(Icons.forest_outlined),

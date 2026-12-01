@@ -25,10 +25,10 @@ int? daysUntil(DateTime? examDate, DateTime now) {
 /// Saate göre selam
 String greetingFor(DateTime now) {
   final h = now.hour;
-  if (h >= 5 && h < 12) return 'Günaydın ☀️';
-  if (h >= 12 && h < 18) return 'İyi günler 🌿';
-  if (h >= 18 && h < 23) return 'İyi akşamlar 🌙';
-  return 'İyi geceler ✨';
+  if (h >= 5 && h < 12) return 'Günaydın';
+  if (h >= 12 && h < 18) return 'İyi günler';
+  if (h >= 18 && h < 23) return 'İyi akşamlar';
+  return 'İyi geceler';
 }
 
 /// Seri yalnızca okunur (ana sayfa checkStreak ile günceller ve kutlar);
@@ -171,7 +171,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     final provider = context.watch<QuestionProvider>();
     final exam = provider.selectedExam;
     final daysLeft = daysUntil(AppConstants.examDates[exam], now);
-    final quotes = AppConstants.stoicQuotes;
+    final quotes = AppConstants.dailyNotes;
     final dayOfYear = now.difference(DateTime(now.year)).inDays;
     final quote = quotes[dayOfYear % quotes.length];
     final dueCount = provider.dueQuestions.length;
@@ -259,7 +259,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
                           context,
                           Icons.style_outlined,
                           colorScheme.primary,
-                          dueCount > 0 ? 'Bugün $dueCount soru seni bekliyor' : 'Bugün tekrar yok, yeni soru ekle',
+                          dueCount > 0 ? 'Bugün $dueCount tekrar var' : 'Bugün tekrar yok',
                         ),
                     ],
                   ),

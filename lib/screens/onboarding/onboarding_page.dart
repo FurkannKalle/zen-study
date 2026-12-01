@@ -15,23 +15,23 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   final List<Map<String, dynamic>> _onboardingData = [
     {
-      "title": "Sorularını Yakala ve Kırp",
-      "description": "Yapamadığın soruların fotoğrafını çek, akıllı kırpma aracıyla gereksiz yerleri temizle ve kendi dijital test kitabını oluştur.",
+      "title": "Yapamadığın Soruları Kaydet",
+      "description": "Sorunun fotoğrafını çek, gereken kısmı kırp; ders, konu ve notunla birlikte kaydet.",
       "icon": Icons.crop,
     },
     {
-      "title": "Kütüphaneni Düzenle",
-      "description": "Sorularına \"Matematik\", \"Fizik\" veya \"Tekrar Çözülecek\" gibi özel etiketler ata. Aradığın her soruya tek tıkla, anında ulaş.",
-      "icon": Icons.style,
+      "title": "Zamanı Gelince Tekrar Et",
+      "description": "Her soruyu zor, orta ya da kolay olarak işaretle. Soru 1, 3 ya da 7 gün sonra yeniden karşına çıkar.",
+      "icon": Icons.event_repeat,
     },
     {
-      "title": "Zen Odak Modu",
-      "description": "Sınav sürene göre sayacını kur, dış dünyayla bağlantını kes ve derin çalışmanın keyfine var. Odaklandıkça istatistiklerin büyüsün.",
+      "title": "Odak Sayacı",
+      "description": "Süreni seç ve çalışmaya başla. Tamamladığın her seans ormanına bir ağaç olarak eklenir.",
       "icon": Icons.spa,
     },
     {
       "title": "Serini Koru",
-      "description": "Her gün en az bir odak seansını tamamla, ateşini canlandır. Motivasyonunu kaybetmeden hedefine doğru emin adımlarla ilerle.",
+      "description": "Uygulamayı her gün açtığında serin bir gün uzar. Hatırlatıcıyı istediğin saate kurabilirsin.",
       "icon": Icons.local_fire_department,
     },
   ];

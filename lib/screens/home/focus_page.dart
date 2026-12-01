@@ -135,7 +135,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     Navigator.pop(context);
                   },
                   icon: Icon(Icons.clear, color: Theme.of(context).colorScheme.error),
-                  label: Text('Etiketi Temizle (Vazgeç)', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  label: Text('Ders etiketini kaldır', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
               Expanded(
                 child: ListView.builder(
@@ -170,11 +170,12 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
   }
 
   Widget _buildSoundChipsRow(BuildContext context, FocusService focusService) {
-    final Map<String, String> sounds = {
-      'sessiz': 'Sessiz 🤫',
-      'yagmur': 'Yağmur 🌧️',
-      'orman': 'Orman 🌲',
-      'somine': 'Şömine 🔥'
+    // Ortam sesleri: emoji yerine ikon
+    final Map<String, (String, IconData)> sounds = {
+      'sessiz': ('Sessiz', Icons.volume_off_outlined),
+      'yagmur': ('Yağmur', Icons.water_drop_outlined),
+      'orman': ('Orman', Icons.forest_outlined),
+      'somine': ('Şömine', Icons.fireplace_outlined),
     };
 
     return SingleChildScrollView(
@@ -205,12 +206,19 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     width: 1.5,
                   ),
                 ),
-                child: Text(
-                  entry.value,
-                  style: TextStyle(
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? onPrimaryColor : onSurfaceColor,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(entry.value.$2, size: 18, color: isSelected ? onPrimaryColor : onSurfaceColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      entry.value.$1,
+                      style: TextStyle(
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected ? onPrimaryColor : onSurfaceColor,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -241,12 +249,12 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     const Icon(Icons.heart_broken, size: 100, color: Colors.grey),
                     const SizedBox(height: 24),
                     const Text(
-                      "Odağın Bozuldu.",
+                      "Seans yarıda kaldı",
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      "Dış dünyadaki gürültüye yenik düştün. Hazır olduğunda derin bir nefes al ve tekrar başla.",
+                      "Uygulamadan 10 saniyeden uzun süre ayrıldığın için seans sona erdi. Hazır olduğunda yeniden başlayabilirsin.",
                       style: TextStyle(fontSize: 16, color: Colors.white70),
                       textAlign: TextAlign.center,
                     ),
@@ -263,7 +271,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         focusService.resetPenalty();
                         focusService.resetTimer();
                       },
-                      child: const Text("Yeniden Başla", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      child: const Text("Yeniden başla", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -290,13 +298,13 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
             elevation: 0,
             iconTheme: IconThemeData(color: textColor),
             title: Text(
-              focusService.isBreakTime ? 'Mola Vakti' : 'Zen Odak Modu', 
+              focusService.isBreakTime ? 'Mola' : 'Odak', 
               style: TextStyle(color: textColor, fontWeight: FontWeight.bold)
             ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.draw),
-                tooltip: 'Dijital Karalama Kağıdı',
+                tooltip: 'Karalama kağıdı',
                 onPressed: () {
                   setState(() {
                     isScratchpadActive = !isScratchpadActive;
@@ -339,7 +347,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       ),
                       const SizedBox(height: 60),
                       Text(
-                        "Derin bir nefes al...\nVe odaklanmaya başla.",
+                        "Derin bir nefes al.\nSeans birazdan başlıyor.",
                         style: TextStyle(
                           fontSize: 18,
                           fontStyle: FontStyle.italic,
@@ -359,7 +367,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     Padding(
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
-                        'Odaklanmanı bozdun, fidanın kurudu 🥀',
+                        'Seans yarıda kaldı, fidan kurudu.',
                         // Koyu zeminde de okunur uyarı rengi (önceden kahverengi koyu modda kayboluyordu)
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.error),
                         textAlign: TextAlign.center,
@@ -369,7 +377,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     Padding(
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
-                        'Harika! Ormanına bir ağaç eklendi 🌳\n5 dakikalık molanı hak ettin.',
+                        'Seans tamamlandı, ormanına bir ağaç eklendi.\nŞimdi 5 dakika mola verebilirsin.',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
                         textAlign: TextAlign.center,
                       ),
@@ -379,8 +387,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
                         focusService.isBreakTime 
-                            ? 'Harika iş çıkardın! Şimdi gözlerini ekrandan ayır ve dinlen.'
-                            : 'Dış dünyayla bağlantını kes ve hedefine odaklan!',
+                            ? 'Gözlerini ekrandan ayırıp biraz dinlen.'
+                            : 'Uygulamadan ayrılırsan seans 10 saniye sonra sona erer.',
                         style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: textColor),
                         textAlign: TextAlign.center,
                       ),
@@ -390,8 +398,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
                          focusService.isBreakTime 
-                            ? 'Mola Vakti Geldi, Dinlenmeye Hazır Mısın?' 
-                            : 'Odaklanmaya hazır mısın?',
+                            ? 'Mola zamanı' 
+                            : 'Hazır olduğunda başlat.',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
                         textAlign: TextAlign.center,
                       ),
@@ -462,7 +470,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                   Column(
                     children: [
                       Text(
-                        "Hedef Süre: ${focusService.selectedMinutes} Dakika (${focusService.plantName})",
+                        "${focusService.selectedMinutes} dakika · ${focusService.plantName}",
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -484,7 +492,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                   ),
                 if (!focusService.isRunning && focusService.isBreakTime)
                    Text(
-                        "Mola Süresi: 5 Dakika",
+                        "5 dakika mola",
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -507,7 +515,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       side: BorderSide(color: textColor.withValues(alpha: 0.5)),
                       label: Text(
                         focusService.selectedSubject == null 
-                            ? 'Ders Etiketle (İsteğe Bağlı)' 
+                            ? 'Ders seç (isteğe bağlı)' 
                             : 'Ders: ${focusService.selectedSubject}',
                         style: TextStyle(
                           color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor,
@@ -535,8 +543,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     icon: Icon(focusService.isBreakTime ? Icons.free_breakfast : Icons.play_arrow),
                     label: Text(
                       focusService.isBreakTime 
-                          ? 'Molaya Başla' 
-                          : (focusService.isFailed || focusService.isCompleted ? 'Yeniden Başla' : 'Odaklanmaya Başla'), 
+                          ? 'Molayı başlat' 
+                          : (focusService.isFailed || focusService.isCompleted ? 'Yeniden başla' : 'Odaklanmaya başla'), 
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
                     ),
                     style: ElevatedButton.styleFrom(
@@ -556,7 +564,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       focusService.stopTimer(); // Mola erken bitirilir; fidan kurumaz
                     },
                     icon: const Icon(Icons.skip_next),
-                    label: const Text('Molayı Bitir', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    label: const Text('Molayı bitir', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Theme.of(context).colorScheme.onPrimary,
@@ -569,9 +577,9 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                 else
                   // Seriyi ve fidanı kaybettiren işlem: yanlışlıkla basılmasın diye basılı tutarak onay
                   HoldToConfirmButton(
-                    label: 'Pes Et',
+                    label: 'Pes et',
                     icon: Icons.close,
-                    hint: 'Pes etmek için basılı tut (fidanın kurur)',
+                    hint: 'Pes etmek için basılı tut. Fidan kurur.',
                     backgroundColor: Theme.of(context).colorScheme.error,
                     foregroundColor: Theme.of(context).colorScheme.onError,
                     onConfirmed: focusService.stopTimer,
@@ -584,7 +592,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         HapticFeedback.selectionClick();
                         focusService.skipBreak();
                       },
-                      child: Text('Molayı Atla', style: TextStyle(color: textColor.withValues(alpha: 0.75))),
+                      child: Text('Molayı atla', style: TextStyle(color: textColor.withValues(alpha: 0.75))),
                     ),
                   ),
                 ], // end of else ...[

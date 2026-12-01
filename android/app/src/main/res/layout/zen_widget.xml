@@ -17,16 +17,9 @@
         android:gravity="center_vertical">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="🔥"
-            android:textSize="20sp" />
-
-        <TextView
             android:id="@+id/streak_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:text="Seri hesaplanıyor…"
             android:textColor="@color/widget_text"
             android:textSize="18sp"

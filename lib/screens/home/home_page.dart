@@ -36,7 +36,7 @@ class _HomePageState extends State<HomePage> {
                 const Icon(Icons.local_fire_department, color: Colors.amber),
                 const SizedBox(width: 8),
                 Text(
-                  'Harika! Serin ${streakProvider.currentStreak} güne ulaştı! 🔥', 
+                  'Serin ${streakProvider.currentStreak} güne ulaştı.', 
                   style: const TextStyle(fontWeight: FontWeight.bold)
                 ),
               ],
@@ -65,7 +65,7 @@ class _HomePageState extends State<HomePage> {
               slivers: [
                 _buildAppBar(context, provider.dueQuestions.length),
 
-                // Akıllı Sınav Geri Sayımı ve Felsefi İçgörü
+                // Sınav geri sayımı ve günün notu
                 SliverToBoxAdapter(
                   child: _buildExamMotivationCard(context, provider.selectedExam),
                 ),
@@ -190,7 +190,7 @@ class _HomePageState extends State<HomePage> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: const Text(
-                    'Önce kütüphanene birkaç soru eklemelisin 🍃',
+                    'Deneme oluşturmak için önce kütüphanene soru ekle.',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   backgroundColor: Theme.of(context).colorScheme.primary, // Yeşil ton
@@ -228,7 +228,7 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Kendi Denemeni Yarat',
+                        'Deneme Oluştur',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -237,7 +237,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'İstediğin soruları seç ve anında PDF çalışma kağıdına dönüştür.',
+                        'Seçtiğin sorulardan yazdırılabilir bir deneme hazırla.',
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.3,
@@ -269,8 +269,8 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    final int quoteIndex = now.day % AppConstants.stoicQuotes.length;
-    final String quote = AppConstants.stoicQuotes[quoteIndex];
+    final int quoteIndex = now.day % AppConstants.dailyNotes.length;
+    final String quote = AppConstants.dailyNotes[quoteIndex];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -297,7 +297,7 @@ class _HomePageState extends State<HomePage> {
                   Icon(Icons.hourglass_bottom, color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 8),
                   Text(
-                    '$selectedExam için kalan süre: ',
+                    '$selectedExam sınavına ',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -305,7 +305,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   Text(
-                    '$daysLeft Gün',
+                    '$daysLeft gün',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -366,7 +366,7 @@ class _HomePageState extends State<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Günün kutlu olsun! ✨',
+                      'Bu hafta',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -375,7 +375,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      streak > 0 ? 'Motivasyonunu Koru!' : 'Hadi Başlayalım!',
+                      'Günlük tekrarların',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -396,7 +396,7 @@ class _HomePageState extends State<HomePage> {
                       const Icon(Icons.local_fire_department, color: Colors.amber, size: 20),
                       const SizedBox(width: 6),
                       Text(
-                        '$streak Gün',
+                        '$streak gün',
                         style: TextStyle(
                           color: Theme.of(context).scaffoldBackgroundColor, // Yulaf
                           fontWeight: FontWeight.bold,
@@ -498,7 +498,7 @@ class _HomePageState extends State<HomePage> {
             children: [
               // onPrimary: açık temada krem, koyu temada koyu yeşil (açık yeşil zeminde beyaz okunmuyordu)
               Text(
-                'Odaklanman gereken',
+                'Bugün tekrar edilecek',
                 style: TextStyle(color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8), fontSize: 16),
               ),
               const SizedBox(height: 8),
@@ -506,7 +506,7 @@ class _HomePageState extends State<HomePage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '$count Soru',
+                    '$count soru',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onPrimary,
                       fontSize: 32,
@@ -573,8 +573,8 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 24),
               Text(
                 hasAnyQuestion
-                    ? "Bugünlük tekrarların bitti 🎉\nYarın yeni sorular seni bekliyor olacak."
-                    : "Kütüphanen şu an çok huzurlu...\nİlk sorunu ekleyerek serüvene başla.",
+                    ? "Bugünlük tekrarların bitti.\nYeni tekrarlar zamanı gelince burada görünür."
+                    : "Henüz soru eklemedin.\nYapamadığın bir sorunun fotoğrafını çekerek başla.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontStyle: FontStyle.italic,
