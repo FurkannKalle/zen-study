@@ -8,13 +8,16 @@ class DatabaseHelper {
   static Database? _database;
 
   /// Şema sürümü; yedek dosyasının manifest'ine de yazılır
-  static const int schemaVersion = 7;
+  static const int schemaVersion = 8;
 
   /// questions tablosunun kolonları (yedekten gelen bilinmeyen alanlar bunlarla süzülür)
   static const List<String> questionColumns = [
     'id', 'imagePath', 'subject', 'topic', 'exam', 'note', 'category',
     'nextReviewDate', 'isLearned', 'createdAt', 'interval', 'easeFactor', 'reviewCount',
+    'correctAnswer', 'solutionImagePath',
   ];
+
+  static String _fileNameOf(String path) => path.split('/').last.split('\\').last;
 
   DatabaseHelper._init();
 
@@ -51,7 +54,9 @@ class DatabaseHelper {
         createdAt TEXT NOT NULL,
         interval INTEGER NOT NULL,
         easeFactor REAL NOT NULL,
-        reviewCount INTEGER NOT NULL
+        reviewCount INTEGER NOT NULL,
+        correctAnswer TEXT,
+        solutionImagePath TEXT
       )
     ''');
 
@@ -134,12 +139,25 @@ class DatabaseHelper {
         // fail-safe
       }
     }
+    if (oldVersion < 8) {
+      // İsteğe bağlı doğru şık ve çözüm fotoğrafı: yalnızca boş kolon eklenir, mevcut satırlar değişmez
+      for (final column in ['correctAnswer', 'solutionImagePath']) {
+        try {
+          await db.execute('ALTER TABLE questions ADD COLUMN $column TEXT');
+        } catch (e, stack) {
+          Sentry.captureException(e, stackTrace: stack);
+          // Kolon zaten eklenmişse hata yoksayılır
+        }
+      }
+    }
   }
 
   // DB'ye her zaman sadece dosya ismi (göreli yol) yazılır; RAM'deki mutlak yol diske sızmaz
   Map<String, dynamic> _toDbMap(Question question) {
     final map = question.toMap();
-    map['imagePath'] = question.imagePath.split('/').last.split('\\').last;
+    map['imagePath'] = _fileNameOf(question.imagePath);
+    final solution = question.solutionImagePath;
+    map['solutionImagePath'] = solution == null ? null : _fileNameOf(solution);
     return map;
   }
 
@@ -168,7 +186,9 @@ class DatabaseHelper {
           for (final column in questionColumns)
             if (row.containsKey(column)) column: row[column],
         };
-        clean['imagePath'] = (clean['imagePath'] as String).split('/').last.split('\\').last;
+        clean['imagePath'] = _fileNameOf(clean['imagePath'] as String);
+        final solution = clean['solutionImagePath'];
+        clean['solutionImagePath'] = solution is String ? _fileNameOf(solution) : null;
         batch.insert('questions', clean);
       }
       await batch.commit(noResult: true);

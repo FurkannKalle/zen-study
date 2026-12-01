@@ -15,6 +15,13 @@ class Question {
   final double easeFactor;
   final int reviewCount;
 
+  // İsteğe bağlı cevap bilgisi (şema v8): doğru şık ('A'–'E') ve çözüm fotoğrafı.
+  // solutionImagePath, imagePath gibi DB'de dosya ismi, bellekte mutlak yoldur.
+  final String? correctAnswer;
+  final String? solutionImagePath;
+
+  bool get hasAnswer => correctAnswer != null || solutionImagePath != null;
+
   Question({
     this.id,
     required this.imagePath,
@@ -29,6 +36,8 @@ class Question {
     this.interval = 1,
     this.easeFactor = 2.5,
     this.reviewCount = 0,
+    this.correctAnswer,
+    this.solutionImagePath,
   });
 
   // DB'den okumak için
@@ -47,6 +56,8 @@ class Question {
       interval: map['interval'],
       easeFactor: map['easeFactor'],
       reviewCount: map['reviewCount'],
+      correctAnswer: map['correctAnswer'],
+      solutionImagePath: map['solutionImagePath'],
     );
   }
 
@@ -66,6 +77,8 @@ class Question {
       'interval': interval,
       'easeFactor': easeFactor,
       'reviewCount': reviewCount,
+      'correctAnswer': correctAnswer,
+      'solutionImagePath': solutionImagePath,
     };
   }
 
@@ -84,6 +97,7 @@ class Question {
     int? interval,
     double? easeFactor,
     int? reviewCount,
+    String? solutionImagePath,
   }) {
     return Question(
       id: id ?? this.id,
@@ -99,6 +113,29 @@ class Question {
       interval: interval ?? this.interval,
       easeFactor: easeFactor ?? this.easeFactor,
       reviewCount: reviewCount ?? this.reviewCount,
+      correctAnswer: correctAnswer, // alanın kendisi; değiştirmek/temizlemek için withAnswer
+      solutionImagePath: solutionImagePath ?? this.solutionImagePath,
+    );
+  }
+
+  /// Cevap bilgisini açıkça değiştirir; copyWith'ten farkı null vererek temizleyebilmesi
+  Question withAnswer({String? correctAnswer, String? solutionImagePath}) {
+    return Question(
+      id: id,
+      imagePath: imagePath,
+      subject: subject,
+      topic: topic,
+      exam: exam,
+      note: note,
+      category: category,
+      nextReviewDate: nextReviewDate,
+      isLearned: isLearned,
+      createdAt: createdAt,
+      interval: interval,
+      easeFactor: easeFactor,
+      reviewCount: reviewCount,
+      correctAnswer: correctAnswer,
+      solutionImagePath: solutionImagePath,
     );
   }
 }

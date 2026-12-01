@@ -7,12 +7,23 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 class GarbageCollectorService {
   GarbageCollectorService._();
 
+  /// Silinmemesi gereken görseller: her sorunun fotoğrafı ve varsa çözüm fotoğrafı (mutlak yollar).
+  /// Soruya yeni bir görsel alanı eklenirse buraya da eklenmeli, yoksa o dosyalar silinir.
+  static Set<String> validImagePaths(List<Question> questions) {
+    return {
+      for (final q in questions) ...[
+        q.imagePath,
+        if (q.solutionImagePath != null) q.solutionImagePath!,
+      ],
+    };
+  }
+
   /// Veritabanında (db) karşılığı olmayan hayalet/kimsesiz (orphaned) kalmış imajları disk üzerinden sessizce siler.
   /// Storage leak (Hafıza sızıntısı) sorunlarını kökten engeller.
   static Future<void> cleanOrphanedImages(List<Question> allQuestions) async {
     try {
       // 1. Mükemmel hız (O(1) karmaşıklığı) için kayıtlı olan tüm yolları bir Set'e at
-      final Set<String> validImagePaths = allQuestions.map((q) => q.imagePath).toSet();
+      final Set<String> validImagePaths = GarbageCollectorService.validImagePaths(allQuestions);
 
       // 2. Uygulamanın kayıt dizini (Resimlerin atıldığı yer)
       final Directory appDir = await getApplicationDocumentsDirectory();

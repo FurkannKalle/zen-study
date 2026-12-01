@@ -9,6 +9,7 @@ import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../providers/streak_provider.dart';
 import '../../core/constants.dart';
+import '../../widgets/answer_editor.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../../widgets/scratchpad_overlay.dart';
 
@@ -44,6 +45,8 @@ class _ReviewPageState extends State<ReviewPage> {
   // Oturum özeti için: 0 = Zor, 1 = Orta, 2 = Kolay
   final Map<int, int> _results = {0: 0, 1: 0, 2: 0};
   int _archivedCount = 0;
+  // Cevabı açılmış kartlar (soru id'si); açılana kadar doğru şık gizli kalır
+  final Set<int?> _revealed = {};
 
   @override
   void initState() {
@@ -56,6 +59,83 @@ class _ReviewPageState extends State<ReviewPage> {
     // Kart destesinin olay akışını (StreamController) kapatır
     controller.dispose();
     super.dispose();
+  }
+
+  /// Cevap ekle / düzenle: kaydedilirse destedeki kart da güncellenir ve cevap açık gösterilir
+  Future<void> _editAnswer(Question question) async {
+    final updated = await showAnswerEditorSheet(context, question);
+    if (updated == null || !mounted) return;
+    setState(() {
+      final index = _deck.indexWhere((q) => q.id == updated.id);
+      if (index != -1) _deck[index] = updated;
+      _revealed.add(updated.id);
+    });
+  }
+
+  /// Tarih satırının sağındaki cevap düğmesi: cevap yoksa "Cevap ekle", varsa önce gizli
+  /// ("Cevabı göster"), açılınca düzenleme. Ayrı satır yerine burada: kart küçük ekranda uzamasın.
+  Widget _buildAnswerAction(Question question) {
+    if (!question.hasAnswer) {
+      return TextButton.icon(
+        onPressed: () => _editAnswer(question),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Cevap ekle'),
+      );
+    }
+    if (!_revealed.contains(question.id)) {
+      return TextButton.icon(
+        onPressed: () => setState(() => _revealed.add(question.id)),
+        icon: const Icon(Icons.visibility_outlined, size: 18),
+        label: const Text('Cevabı göster'),
+      );
+    }
+    return IconButton(
+      tooltip: 'Cevabı düzenle',
+      icon: Icon(Icons.edit_outlined, size: 20, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+      onPressed: () => _editAnswer(question),
+    );
+  }
+
+  /// Açılan cevap: doğru şık ve çözüm fotoğrafı düğmesi, fotoğrafın alt kısmına biner
+  Widget _buildRevealedAnswer(Question question) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (question.correctAnswer != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: colorScheme.primary,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 3))],
+            ),
+            child: Text(
+              'Doğru cevap: ${question.correctAnswer}',
+              style: TextStyle(color: colorScheme.onPrimary, fontWeight: FontWeight.bold),
+            ),
+          ),
+        if (question.solutionImagePath != null)
+          ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => FullScreenImageViewer(
+                  imagePath: question.solutionImagePath!,
+                  heroTag: 'review_solution_${question.id}',
+                ),
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).cardColor,
+              foregroundColor: colorScheme.primary,
+            ),
+            icon: const Icon(Icons.image_outlined, size: 18),
+            label: const Text('Çözümü gör'),
+          ),
+      ],
+    );
   }
 
   bool _onSwipe(
@@ -557,6 +637,14 @@ class _ReviewPageState extends State<ReviewPage> {
                   ),
                 ),
               ),
+            // Açılan cevap fotoğrafın alt kısmına biner; kartın yüksekliği değişmez
+            if (_revealed.contains(question.id) && question.hasAnswer)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 12,
+                child: _buildRevealedAnswer(question),
+              ),
             ],
           ),
         ),
@@ -596,7 +684,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65)),
                         const SizedBox(width: 4),
                         // Dar kart / büyük yazı tipinde taşmasın
-                        Flexible(
+                        Expanded(
                           child: Text(
                             DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
                             maxLines: 1,
@@ -607,6 +695,7 @@ class _ReviewPageState extends State<ReviewPage> {
                             ),
                           ),
                         ),
+                        _buildAnswerAction(question),
                       ],
                     ),
                     if (question.note?.trim().isNotEmpty == true)

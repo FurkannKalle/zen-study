@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -35,6 +36,17 @@ class CompressService {
       debugPrint("Görsel sıkıştırma hatası: $e");
       return null; // Hata olursa null dön, sistemi çökertme
     }
+  }
+
+  /// Seçilen görseli sıkıştırıp belge klasörüne kalıcı olarak kaydeder ve mutlak yolunu döner.
+  /// Soru ve çözüm fotoğrafı aynı yoldan geçer; dosya ismi öneki yalnızca ayırt etmek içindir.
+  static Future<String> persistImage(File source, {String prefix = 'compressed'}) async {
+    final File? compressed = await compressImage(source);
+    final File fileToSave = compressed ?? source;
+    final Directory appDir = await getApplicationDocumentsDirectory();
+    final String targetPath = p.join(appDir.path, '${prefix}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+    // I/O işlemleri Isolate ile arka planda: arayüz donmaz
+    return saveAndCleanImage(fileToSave.path, targetPath, compressed?.path);
   }
 
   /// Disk G/Ç (I/O) işlemlerinin Main Thread'i (Arayüzü) dondurmaması için kopyalama ve temizlik
