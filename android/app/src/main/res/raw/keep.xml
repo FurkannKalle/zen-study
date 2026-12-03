@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R8 kaynak küçültmesi: Dart'tan yalnızca adıyla ("@drawable/ic_stat_zen") istenen bildirim
+     simgesi kodda referans görünmediği için silinmesin -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_zen" />

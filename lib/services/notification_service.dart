@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -29,6 +29,10 @@ class NotificationService {
   static const int _dailyReminderId = 0;
   static const int _focusTimerId = 100; // kilit ekranındaki geri sayım
   static const int _focusDoneId = 101; // seans/mola bitti
+
+  /// Durum çubuğu simgesi (assets/branding/build_assets.py üretir) ve bildirimdeki vurgu rengi
+  static const String _statusIcon = '@drawable/ic_stat_zen';
+  static const Color _iconTint = Color(0xFF2E5C40);
 
   /// Odak bildirimlerinin yükü: dokununca uygulama Odak sekmesinde açılır
   static const String focusPayload = 'focus';
@@ -63,7 +67,9 @@ class NotificationService {
       tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
     }
 
-    const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    // Durum çubuğu simgesi tek renk siluet olmalı (uygulama ikonu beyaz lekeye dönüşüyordu).
+    // R8 kaynak küçültmesi silmesin diye res/raw/keep.xml'de tutuluyor.
+    const AndroidInitializationSettings androidSettings = AndroidInitializationSettings(_statusIcon);
     // iOS için bildirim izinlerini uygulamanın en başında ekrana zorla atmaması veya atması için false ayarlayıp manuel soracağız.
     const DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
@@ -191,7 +197,8 @@ class NotificationService {
         timeoutAfter: remaining.inMilliseconds,
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.stopwatch,
-        icon: '@mipmap/ic_launcher',
+        icon: _statusIcon,
+        color: _iconTint,
       );
       await _notificationsPlugin.show(
         id: _focusTimerId,
@@ -210,7 +217,8 @@ class NotificationService {
         importance: Importance.high,
         priority: Priority.high,
         visibility: NotificationVisibility.public,
-        icon: '@mipmap/ic_launcher',
+        icon: _statusIcon,
+        color: _iconTint,
       );
       await _notificationsPlugin.zonedSchedule(
         id: _focusDoneId,
@@ -262,7 +270,8 @@ class NotificationService {
       channelDescription: 'Tekrar yapmadığın günlerde seçtiğin saatte hatırlatır',
       importance: Importance.high,
       priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
+      icon: _statusIcon,
+        color: _iconTint,
     );
       
     const DarwinNotificationDetails iosDetails = DarwinNotificationDetails();
