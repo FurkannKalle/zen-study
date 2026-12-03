@@ -155,6 +155,8 @@ class _HomePageState extends State<HomePage> {
           },
         ),
         IconButton(
+          // Ekran okuyucu ve uzun basış için ad (önceden adsız düğmeydi)
+          tooltip: 'Tüm sorularım',
           icon: Icon(Icons.grid_view_rounded, color: Theme.of(context).colorScheme.primary),
           onPressed: () {
             Navigator.push(

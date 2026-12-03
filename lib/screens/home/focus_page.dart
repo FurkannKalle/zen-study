@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:confetti/confetti.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -317,7 +317,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
             ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.draw),
+                icon: const Icon(Icons.note_alt_outlined), // boş hesap kâğıdı; soru üzerine çizim "draw" simgesini kullanır
                 tooltip: 'Karalama kağıdı',
                 onPressed: () {
                   setState(() {
