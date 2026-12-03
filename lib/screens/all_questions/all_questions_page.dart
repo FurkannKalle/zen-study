@@ -919,6 +919,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
         builder: (context) => FullScreenImageViewer(
           imagePath: question.imagePath,
           heroTag: 'library_image_${question.id}',
+          correctAnswer: question.correctAnswer,
+          solutionImagePath: question.solutionImagePath,
         ),
       ),
     );

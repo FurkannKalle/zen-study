@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -70,6 +70,27 @@ class _ReviewPageState extends State<ReviewPage> {
       if (index != -1) _deck[index] = updated;
       _revealed.add(updated.id);
     });
+  }
+
+  /// Soru görseli tam ekran; [draw] doğrudan kalemle açar. Cevap orada da gösterilebilir;
+  /// orada açılırsa kartta da açık görünür.
+  void _openViewer(Question question, {bool draw = false}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => FullScreenImageViewer(
+          imagePath: question.imagePath,
+          heroTag: 'review_image_${question.id}',
+          correctAnswer: question.correctAnswer,
+          solutionImagePath: question.solutionImagePath,
+          startInDrawMode: draw,
+          answerRevealed: _revealed.contains(question.id),
+          onAnswerRevealed: () {
+            if (mounted) setState(() => _revealed.add(question.id));
+          },
+        ),
+      ),
+    );
   }
 
   /// Tarih satırının sağındaki cevap düğmesi: cevap yoksa "Cevap ekle", varsa önce gizli
@@ -261,7 +282,7 @@ class _ReviewPageState extends State<ReviewPage> {
               ),
             ),
           IconButton(
-            icon: const Icon(Icons.draw),
+            icon: const Icon(Icons.note_alt_outlined), // boş hesap kâğıdı; soru üzerine çizim "draw" simgesini kullanır
             tooltip: 'Karalama kağıdı',
             onPressed: () {
               setState(() {
@@ -584,17 +605,7 @@ class _ReviewPageState extends State<ReviewPage> {
                 children: [
                   Container(color: Theme.of(context).cardColor),
             GestureDetector(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => FullScreenImageViewer(
-                      imagePath: question.imagePath,
-                      heroTag: 'review_image_${question.id}',
-                    ),
-                  ),
-                );
-              },
+              onTap: () => _openViewer(question),
               child: Hero(
                 tag: 'review_image_${question.id}',
                 child: Image.file(
@@ -637,6 +648,21 @@ class _ReviewPageState extends State<ReviewPage> {
                   ),
                 ),
               ),
+            // Soruyu kalemle çözmek için görüntüleyiciyi doğrudan çizim modunda açar
+            Positioned(
+              top: 16,
+              right: 16,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Kalemle çalış',
+                  // "Cevabı düzenle" kalem ikonunu kullanıyor; çizim için ayrı simge
+                  icon: const Icon(Icons.draw_outlined, color: Colors.white),
+                  onPressed: () => _openViewer(question, draw: true),
+                ),
+              ),
+            ),
             // Açılan cevap fotoğrafın alt kısmına biner; kartın yüksekliği değişmez
             if (_revealed.contains(question.id) && question.hasAnswer)
               Positioned(
