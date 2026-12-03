@@ -147,7 +147,12 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
                 body: Center(
                   child: ScaleTransition(
                     scale: _scale,
-                    child: Image.asset('assets/splash_logo.png', width: 220, height: 220),
+                    // Yerel açılış ekranıyla aynı görsel ve boy (240 dp tuval, işaret ~120 dp; pubspec.yaml)
+                    child: Image.asset(
+                      platformDark ? 'assets/splash_logo_dark.png' : 'assets/splash_logo.png',
+                      width: 240,
+                      height: 240,
+                    ),
                   ),
                 ),
               ),

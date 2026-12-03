@@ -1,4 +1,4 @@
-name: soru_takip_uygulamasi
+﻿name: soru_takip_uygulamasi
 description: "Zen Studyo: Offline-First, minimalist and highly optimized student study companion."
 version: 1.0.0+1
 
@@ -64,10 +64,12 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
+  # Uygulama içinde kullanılanlar: açılıştaki "nefes" logosu (açık/koyu). İkon ve marka dosyaları
+  # (assets/app_icon*.png, assets/branding/) yalnızca üreticiler için, uygulamaya paketlenmez.
   assets:
     - assets/sounds/
-    - assets/app_icon.png
     - assets/splash_logo.png
+    - assets/splash_logo_dark.png
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
@@ -87,23 +89,31 @@ flutter:
 
 
 
-# UYGULAMA İKONU AYARLARI (Tam dolu görseli kullanır)
+# UYGULAMA İKONU: logo görselleri assets/branding/build_assets.py ile tek kaynaktan üretilir.
+# app_icon.png tam kare (iOS ve eski Android kendi şeklini uygular); Android 8+ uyarlanabilir ikon
+# (zemin rengi + ön plan, her telefonun ikon şekline oturur), Android 13+ temalı ikon (monochrome).
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/app_icon.png"
+  adaptive_icon_background: "#2E5C40"
+  adaptive_icon_foreground: "assets/app_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/app_icon_monochrome.png"
+  # Ön plan görselleri tam 108 dp tuvale göre çizildi (işaret 66 dp güvenli alanda); ek iç boşluk yok
+  adaptive_icon_foreground_inset: 0
   remove_alpha_ios: true
 
-# AÇILIŞ EKRANI AYARLARI (Geniş boşluklu görseli kullanır)
-# Koyu mod: Gece Ormanı zemini (gece açılışta beyaz ekran parlaması olmasın); logo saydam kenarlı, aynısı kullanılır
+# AÇILIŞ EKRANI: yalnızca işaret (kutu yok), açıkta yulaf, koyuda Gece Ormanı zemini.
+# Android 12+ görseli 1152 px tuvalde (192 dp daire maskesinin içinde); diğerleri 960 px.
+# İşaret ikisinde de ~120 dp; uygulama içi nefes animasyonu (ZenIntroPage) aynı görselleri 240 dp çizer.
 flutter_native_splash:
   color: "#F4F1EA"
   color_dark: "#0F1F16"
   image: "assets/splash_logo.png"
-  image_dark: "assets/splash_logo.png"
+  image_dark: "assets/splash_logo_dark.png"
   fullscreen: true
   android_12:
-    image: "assets/splash_logo.png"
+    image: "assets/splash_android12.png"
     color: "#F4F1EA"
-    image_dark: "assets/splash_logo.png"
+    image_dark: "assets/splash_android12_dark.png"
     color_dark: "#0F1F16"
