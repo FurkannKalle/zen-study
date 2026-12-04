@@ -12,6 +12,7 @@ import '../exam/exam_builder_page.dart';
 import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
 import '../../widgets/answer_editor.dart';
+import '../../widgets/question_details_editor.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AllQuestionsPage extends StatefulWidget {
@@ -322,6 +323,14 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     );
   }
 
+  /// Ders, konu, not, etiket: yanlış derse eklenen soru silinip yeniden eklenmek zorunda kalmasın
+  Future<void> _editDetails(Question question) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final updated = await showQuestionDetailsSheet(context, question);
+    if (updated == null) return;
+    messenger.showSnackBar(const SnackBar(content: Text('Soru güncellendi.')));
+  }
+
   void _toggleSelection(Question question) {
     HapticFeedback.selectionClick();
     setState(() {
@@ -452,11 +461,20 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         children: [
                           Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65)),
                           const SizedBox(width: 4),
-                          Text(
-                            DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
+                          // Dar telefonda / büyük yazı boyutunda kart genişliğine sığmıyordu: sığmazsa
+                          // tek satırda hafifçe küçülür, normal boyutta değişmez
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -498,6 +516,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       _unarchiveFromLibrary(question);
                     } else if (value == 'answer') {
                       showAnswerEditorSheet(context, question);
+                    } else if (value == 'details') {
+                      _editDetails(question);
                     } else if (value == 'delete') {
                       _handleSoftDelete(context, question);
                     }
@@ -531,6 +551,14 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         ),
                       ),
                     // Doğru şık ve çözüm fotoğrafı (mevcut sorulara sonradan eklemek için)
+                    const PopupMenuItem(
+                      value: 'details',
+                      child: ListTile(
+                        leading: Icon(Icons.edit_note),
+                        title: Text('Bilgileri düzenle'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
                     PopupMenuItem(
                       value: 'answer',
                       child: ListTile(

@@ -427,6 +427,16 @@ class QuestionProvider with ChangeNotifier {
     return updated;
   }
 
+  /// Soru bilgilerini düzenler (kütüphane kart menüsü). Bellekteki güncel soruya yazılır ki eski
+  /// bir kopya tekrar aralığını geri almasın; boş not/etiket kaldırılır.
+  Future<Question> updateDetails(Question question, {required String subject, required String topic, String? note, String? category}) async {
+    final current = questionById(question.id) ?? question;
+    String? clean(String? value) => (value == null || value.trim().isEmpty) ? null : value.trim();
+    final updated = current.withDetails(subject: subject, topic: topic.trim(), note: clean(note), category: clean(category));
+    await _saveQuestionState(updated);
+    return updated;
+  }
+
   Question? _tempDeletedQuestion;
   int? _tempDeletedIndex;
 
