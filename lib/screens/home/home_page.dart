@@ -109,6 +109,7 @@ class _HomePageState extends State<HomePage> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Soru ekle', // ekran okuyucu için ad (önceden adsızdı)
         elevation: 4,
         backgroundColor: Theme.of(context).colorScheme.primary, // Tema rengi
         onPressed: () {

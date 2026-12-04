@@ -316,44 +316,45 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
   }
 }
 
+/// Darbeleri [size] boyutlu alana çizer (ekrandaki katman ve görsele işlenmiş dışa aktarma ortak).
+/// Çizimler ayrı katmanda: silgi yalnızca çizimi siler, altındaki soru fotoğrafını değil.
+void paintStrokes(Canvas canvas, Size size, List<DrawingStroke> strokes) {
+  if (strokes.isEmpty) return;
+  canvas.saveLayer(Offset.zero & size, Paint());
+  for (final stroke in strokes) {
+    final paint = Paint()
+      ..strokeWidth = stroke.width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    switch (stroke.tool) {
+      case DrawingTool.pen:
+        paint.color = stroke.color;
+      case DrawingTool.highlighter:
+        // Yarı saydam: altındaki yazı okunmaya devam eder
+        paint.color = stroke.color.withValues(alpha: 0.38);
+      case DrawingTool.eraser:
+        paint
+          ..color = const Color(0xFF000000)
+          ..blendMode = BlendMode.clear;
+    }
+
+    if (stroke.points.length == 1) {
+      // Tek dokunuş: nokta
+      canvas.drawCircle(stroke.points.first, stroke.width / 2, paint..style = PaintingStyle.fill);
+    } else {
+      canvas.drawPath(stroke.path, paint..style = PaintingStyle.stroke);
+    }
+  }
+  canvas.restore();
+}
+
 class _StrokePainter extends CustomPainter {
   final DrawingController controller;
 
   _StrokePainter(this.controller) : super(repaint: controller);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final strokes = controller.strokes;
-    if (strokes.isEmpty) return;
-
-    // Çizimler ayrı katmanda: silgi yalnızca çizimi siler, altındaki soru fotoğrafını değil
-    canvas.saveLayer(Offset.zero & size, Paint());
-    for (final stroke in strokes) {
-      final paint = Paint()
-        ..strokeWidth = stroke.width
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-      switch (stroke.tool) {
-        case DrawingTool.pen:
-          paint.color = stroke.color;
-        case DrawingTool.highlighter:
-          // Yarı saydam: altındaki yazı okunmaya devam eder
-          paint.color = stroke.color.withValues(alpha: 0.38);
-        case DrawingTool.eraser:
-          paint
-            ..color = const Color(0xFF000000)
-            ..blendMode = BlendMode.clear;
-      }
-
-      if (stroke.points.length == 1) {
-        // Tek dokunuş: nokta
-        canvas.drawCircle(stroke.points.first, stroke.width / 2, paint..style = PaintingStyle.fill);
-      } else {
-        canvas.drawPath(stroke.path, paint..style = PaintingStyle.stroke);
-      }
-    }
-    canvas.restore();
-  }
+  void paint(Canvas canvas, Size size) => paintStrokes(canvas, size, controller.strokes);
 
   @override
   bool shouldRepaint(covariant _StrokePainter oldDelegate) => oldDelegate.controller != controller;

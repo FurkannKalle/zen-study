@@ -129,6 +129,15 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                 'Hangi derse odaklanıyorsun?',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
               ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'Bu seansın süresi istatistiklerde bu derse yazılır.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+                ),
+              ),
               const SizedBox(height: 16),
               if (focusService.selectedSubject != null)
                 TextButton.icon(
@@ -527,23 +536,37 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                 if (!focusService.isRunning && !focusService.isBreakTime)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: ActionChip(
-                      backgroundColor: focusService.selectedSubject != null ? primaryColor : Colors.transparent,
-                      side: BorderSide(color: textColor.withValues(alpha: 0.5)),
-                      label: Text(
-                        focusService.selectedSubject == null 
-                            ? 'Ders seç (isteğe bağlı)' 
-                            : 'Ders: ${focusService.selectedSubject}',
-                        style: TextStyle(
-                          color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor,
-                          fontWeight: FontWeight.w600,
+                    child: Column(
+                      children: [
+                        ActionChip(
+                          backgroundColor: focusService.selectedSubject != null ? primaryColor : Colors.transparent,
+                          side: BorderSide(color: textColor.withValues(alpha: 0.5)),
+                          label: Text(
+                            focusService.selectedSubject == null
+                                ? 'Ders seç'
+                                : 'Ders: ${focusService.selectedSubject}',
+                            style: TextStyle(
+                              color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          avatar: Icon(
+                            Icons.label_outline,
+                            color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor
+                          ),
+                          onPressed: () => _showSubjectPicker(context, focusService),
                         ),
-                      ),
-                      avatar: Icon(
-                        Icons.label_outline, 
-                        color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor
-                      ),
-                      onPressed: () => _showSubjectPicker(context, focusService),
+                        // Seçmek zorunlu değil ama neden seçmeye değdiği görünsün
+                        if (focusService.selectedSubject == null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, left: 24, right: 24),
+                            child: Text(
+                              "Ders seçersen odak süren Ormanım'da derslere göre görünür.",
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: textColor.withValues(alpha: 0.7)),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
 
