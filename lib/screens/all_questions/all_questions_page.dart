@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,9 +8,7 @@ import '../../providers/question_provider.dart';
 import '../../models/question_model.dart';
 import '../../core/constants.dart';
 import '../../widgets/full_screen_image_viewer.dart';
-import '../../services/pdf_service.dart';
-import '../../services/stats_service.dart';
-import 'pdf_reorder_page.dart';
+import '../exam/exam_builder_page.dart';
 import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
 import '../../widgets/answer_editor.dart';
@@ -19,14 +17,17 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 class AllQuestionsPage extends StatefulWidget {
   final bool startInSelectionMode;
 
-  const AllQuestionsPage({super.key, this.startInSelectionMode = false});
+  /// Deneme Oluştur'daki "Soruları elle seç": seçim bitince liste geri döner (PDF'e geçilmez)
+  final bool pickMode;
+  final List<Question>? initialSelection;
+
+  const AllQuestionsPage({super.key, this.startInSelectionMode = false, this.pickMode = false, this.initialSelection});
 
   @override
   State<AllQuestionsPage> createState() => _AllQuestionsPageState();
 }
 
 class _AllQuestionsPageState extends State<AllQuestionsPage> {
-  static const int _maxPdfQuestions = 100;
   bool _isSelectionMode = false;
   // Aktif (çalışılan) / Arşiv (öğrenilen) görünümü
   bool _showArchived = false;
@@ -37,18 +38,31 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     super.initState();
     // Liste provider'da zaten güncel tutuluyor (ekleme/tekrar/silme/sınav değişimi); her açılışta
     // DB'yi baştan okumak, bildirimi yeniden kurmak ve görsel temizliği tetiklemek gereksizdi.
-    _isSelectionMode = widget.startInSelectionMode;
+    _isSelectionMode = widget.startInSelectionMode || widget.pickMode;
+    if (widget.initialSelection != null) _selectedQuestions = List.of(widget.initialSelection!);
   }
+
+  // Kimliğe göre: provider listeyi yeniden okuduysa nesneler değişse de seçim korunur
+  bool _isSelected(Question question) => _selectedQuestions.any((q) => q.id == question.id);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isSelectionMode ? '${_selectedQuestions.length} Soru Seçildi' : 'Tüm Sorularım'),
+        title: Text(
+          widget.pickMode && _selectedQuestions.isEmpty
+              ? 'Soru Seç'
+              : (_isSelectionMode ? '${_selectedQuestions.length} Soru Seçildi' : 'Tüm Sorularım'),
+        ),
         leading: _isSelectionMode
             ? IconButton(
+                tooltip: widget.pickMode ? 'Vazgeç' : 'Seçimi kapat',
                 icon: const Icon(Icons.close),
                 onPressed: () {
+                  if (widget.pickMode) {
+                    Navigator.pop(context);
+                    return;
+                  }
                   setState(() {
                     _isSelectionMode = false;
                     _selectedQuestions.clear();
@@ -260,31 +274,25 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
       ),
       floatingActionButton: _isSelectionMode && _selectedQuestions.isNotEmpty
           ? FloatingActionButton.extended(
-              onPressed: () async {
+              onPressed: () {
                 HapticFeedback.lightImpact();
-                // Tüm görseller PDF üretiminde aynı anda bellekte tutulur; çok büyük seçimler cihazı çökertebilir
-                if (_selectedQuestions.length > _maxPdfQuestions) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Tek denemede en fazla $_maxPdfQuestions soru seçebilirsin.')),
-                  );
+                if (widget.pickMode) {
+                  Navigator.pop(context, List<Question>.of(_selectedQuestions));
                   return;
                 }
-                final reorderedList = await Navigator.push(
+                // Sıra, sayfa düzeni, cevaplar ve önizleme Deneme Oluştur ekranında (100 soru sınırı orada)
+                Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => PdfReorderPage(selectedQuestions: _selectedQuestions),
-                  ),
+                  MaterialPageRoute(builder: (context) => ExamBuilderPage(initialSelection: List.of(_selectedQuestions))),
                 );
-
-                if (!context.mounted) return;
-                if (reorderedList != null && reorderedList is List<Question>) {
-                  _showLayoutSelectionSheet(context, reorderedList);
-                }
               },
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Theme.of(context).scaffoldBackgroundColor,
-              icon: const Icon(Icons.picture_as_pdf),
-              label: Text('Deneme oluştur (${_selectedQuestions.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+              icon: Icon(widget.pickMode ? Icons.check : Icons.picture_as_pdf),
+              label: Text(
+                widget.pickMode ? 'Seç (${_selectedQuestions.length})' : 'Deneme oluştur (${_selectedQuestions.length})',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             )
           : _isSelectionMode
               ? null
@@ -314,184 +322,13 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     );
   }
 
-  void _showLayoutSelectionSheet(BuildContext context, List<Question> finalQuestions) {
-    final TextEditingController titleController = TextEditingController();
-    bool leaveSpaceForSolution = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (BuildContext bottomSheetContext) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(bottomSheetContext).viewInsets.bottom,
-              ),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Deneme Ayarları',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: titleController,
-                        decoration: InputDecoration(
-                          labelText: "Deneme başlığı (isteğe bağlı)",
-                          hintText: "Örn: TYT Matematik Zor Sorular",
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Çözüm için boşluk bırak', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        subtitle: const Text('Sorunun altına işlem yapabilmen için soluk çizgili bir alan ekler.', style: TextStyle(fontSize: 12)),
-                        value: leaveSpaceForSolution,
-                        activeThumbColor: Theme.of(context).colorScheme.primary,
-                        onChanged: (bool value) {
-                          setModalState(() {
-                            leaveSpaceForSolution = value;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      _buildLayoutOption(
-                        context: bottomSheetContext,
-                        title: 'Sayfa başına 1 soru (büyük)',
-                        icon: Icons.crop_square,
-                        pdfValue: 1,
-                        titleController: titleController,
-                        leaveSpaceForSolution: leaveSpaceForSolution,
-                        finalQuestions: finalQuestions,
-                      ),
-                      _buildLayoutOption(
-                        context: bottomSheetContext,
-                        title: 'Sayfa başına 2 soru',
-                        icon: Icons.view_agenda_outlined,
-                        pdfValue: 2,
-                        titleController: titleController,
-                        leaveSpaceForSolution: leaveSpaceForSolution,
-                        finalQuestions: finalQuestions,
-                      ),
-                      _buildLayoutOption(
-                        context: bottomSheetContext,
-                        title: 'Sayfa başına 3 soru',
-                        icon: Icons.view_list_outlined,
-                        pdfValue: 3,
-                        titleController: titleController,
-                        leaveSpaceForSolution: leaveSpaceForSolution,
-                        finalQuestions: finalQuestions,
-                      ),
-                      _buildLayoutOption(
-                        context: bottomSheetContext,
-                        title: 'Sayfa başına 4 soru (küçük)',
-                        icon: Icons.grid_view,
-                        pdfValue: 4,
-                        titleController: titleController,
-                        leaveSpaceForSolution: leaveSpaceForSolution,
-                        finalQuestions: finalQuestions,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildLayoutOption({required BuildContext context, required String title, required IconData icon, required int pdfValue, required TextEditingController titleController, required bool leaveSpaceForSolution, required List<Question> finalQuestions}) {
-    return ListTile(
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      onTap: () {
-        final customTitle = titleController.text.trim();
-        Navigator.pop(context); // bottom sheet'i kapat
-        _generatePDF(pdfValue, customTitle, leaveSpaceForSolution, finalQuestions);
-      },
-    );
-  }
-
-  Future<void> _generatePDF(int questionsPerPage, String customTitle, bool leaveSpaceForSolution, List<Question> finalQuestions) async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return Dialog(
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 20),
-                const Text("PDF hazırlanıyor…"),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    try {
-      await PdfService.generateAndPrintExam(finalQuestions, questionsPerPage: questionsPerPage, customTitle: customTitle, leaveSpaceForSolution: leaveSpaceForSolution, context: context);
-                  
-      if (mounted) {
-        HapticFeedback.mediumImpact();
-        StatsService.instance.incrementPdfCount();
-        setState(() {
-          _isSelectionMode = false;
-          _selectedQuestions.clear();
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Deneme hazır: ${finalQuestions.length} soruluk PDF oluşturuldu.',
-              style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-        );
-      }
-    } catch (e, stack) {
-      Sentry.captureException(e, stackTrace: stack);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('PDF oluşturulamadı. Lütfen tekrar dene.')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop(); // Sonsuz Loading ekranını her şartta yok et (Kritik)
-      }
-    }
-  }
-
   void _toggleSelection(Question question) {
     HapticFeedback.selectionClick();
     setState(() {
-      if (_selectedQuestions.contains(question)) {
-        _selectedQuestions.remove(question);
-        if (_selectedQuestions.isEmpty) {
+      if (_isSelected(question)) {
+        _selectedQuestions.removeWhere((q) => q.id == question.id);
+        // Soru seçme ekranında (pickMode) seçim modu açık kalır
+        if (_selectedQuestions.isEmpty && !widget.pickMode) {
           _isSelectionMode = false;
         }
       } else {
@@ -501,7 +338,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
   }
 
   Widget _buildQuestionCard(BuildContext context, Question question) {
-    final bool isSelected = _selectedQuestions.contains(question);
+    final bool isSelected = _isSelected(question);
 
     return GestureDetector(
       onLongPress: () {
