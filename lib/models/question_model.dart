@@ -118,6 +118,28 @@ class Question {
     );
   }
 
+  /// Soru bilgilerini (ders, konu, not, etiket) değiştirir; not ve etiket null ile temizlenir.
+  /// Tekrar durumu ve cevap olduğu gibi kalır.
+  Question withDetails({required String subject, required String topic, String? note, String? category}) {
+    return Question(
+      id: id,
+      imagePath: imagePath,
+      subject: subject,
+      topic: topic,
+      exam: exam,
+      note: note,
+      category: category,
+      nextReviewDate: nextReviewDate,
+      isLearned: isLearned,
+      createdAt: createdAt,
+      interval: interval,
+      easeFactor: easeFactor,
+      reviewCount: reviewCount,
+      correctAnswer: correctAnswer,
+      solutionImagePath: solutionImagePath,
+    );
+  }
+
   /// Cevap bilgisini açıkça değiştirir; copyWith'ten farkı null vererek temizleyebilmesi
   Question withAnswer({String? correctAnswer, String? solutionImagePath}) {
     return Question(
