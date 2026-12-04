@@ -249,23 +249,29 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                           Positioned(
                             bottom: 16,
                             right: 16,
-                            child: InkWell(
-                              onTap: _openPainter,
-                              borderRadius: BorderRadius.circular(30),
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1A3626).withValues(alpha: 0.85), // Yarı saydam Orman Yeşili
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.2),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
+                            // Ekran okuyucu ve uzun basış için ad (önceden adsız düğmeydi)
+                            child: Tooltip(
+                              message: 'Fotoğrafa çiz',
+                              child: InkWell(
+                                onTap: _openPainter,
+                                borderRadius: BorderRadius.circular(30),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1A3626).withValues(alpha: 0.85), // Yarı saydam Orman Yeşili
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.2),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  // Zemin sabit koyu yeşil, ikon da sabit açık renk (temanın onPrimary'si
+                                  // koyu temada koyu kalıp görünmüyordu); simge tekrardaki kalemle aynı
+                                  child: const Icon(Icons.draw_outlined, color: Color(0xFFF4F1EA), size: 24),
                                 ),
-                                child: Icon(Icons.brush, color: Theme.of(context).colorScheme.onPrimary, size: 24),
                               ),
                             ),
                           ),
