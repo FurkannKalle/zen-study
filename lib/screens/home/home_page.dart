@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/question_provider.dart';
@@ -7,6 +7,7 @@ import '../../core/constants.dart';
 import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
 import '../all_questions/all_questions_page.dart';
+import '../exam/exam_builder_page.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/streak_provider.dart';
 import 'package:flutter/services.dart';
@@ -207,55 +208,60 @@ class _HomePageState extends State<HomePage> {
             } else {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const AllQuestionsPage(startInSelectionMode: true)),
+                MaterialPageRoute(builder: (context) => const ExamBuilderPage()),
               );
             }
           },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary, // Orman Yeşili
-              borderRadius: BorderRadius.circular(16), // Yuvarlatılmış köşeler
-              boxShadow: [
-                BoxShadow(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                )
-              ],
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.auto_stories, color: Theme.of(context).colorScheme.onPrimary, size: 36),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Deneme Oluştur',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Seçtiğin sorulardan yazdırılabilir bir deneme hazırla.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.3,
-                          color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ],
+          child: Builder(builder: (context) {
+            final colorScheme = Theme.of(context).colorScheme;
+            final ready = context.select<QuestionProvider, int>((p) => p.allQuestions.where((q) => q.isLearned == 0).length);
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.15)),
+                boxShadow: [
+                  BoxShadow(color: colorScheme.primary.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(14)),
+                    child: Icon(Icons.description_outlined, color: colorScheme.onPrimary),
                   ),
-                ),
-                Icon(Icons.arrow_forward_ios, color: Theme.of(context).colorScheme.onPrimary, size: 16),
-              ],
-            ),
-          ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Deneme Oluştur',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colorScheme.onSurface),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Sorularından yazdırılabilir bir deneme hazırla.',
+                          style: TextStyle(fontSize: 13, height: 1.3, color: colorScheme.onSurface.withValues(alpha: 0.7)),
+                        ),
+                        if (ready > 0) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            '$ready soru hazır',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colorScheme.primary),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: colorScheme.primary),
+                ],
+              ),
+            );
+          }),
         ),
       ),
     );
