@@ -12,7 +12,11 @@ import '../../widgets/answer_editor.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AddQuestionPage extends StatefulWidget {
-  const AddQuestionPage({super.key});
+  /// Yalnızca testler için: kamera/galeri olmadan seçilmiş (kırpılmış + tam hal) fotoğrafla başlar
+  @visibleForTesting
+  final ({File cropped, File original})? debugInitialPhoto;
+
+  const AddQuestionPage({super.key, this.debugInitialPhoto});
 
   @override
   State<AddQuestionPage> createState() => _AddQuestionPageState();
@@ -20,6 +24,22 @@ class AddQuestionPage extends StatefulWidget {
 
 class _AddQuestionPageState extends State<AddQuestionPage> {
   File? _selectedImage;
+  // Soru fotoğrafının kırpılmamış tam hali: "Soru fotoğrafında çözüm de var" bunu çözüm yapar
+  File? _originalPhoto;
+
+  /// Çözüm fotoğrafı, soru fotoğrafının tam hali mi
+  bool get _solutionFromPhoto =>
+      _originalPhoto != null && _solutionImage != null && _solutionImage!.path == _originalPhoto!.path;
+
+  @override
+  void initState() {
+    super.initState();
+    final photo = widget.debugInitialPhoto;
+    if (photo != null) {
+      _selectedImage = photo.cropped;
+      _originalPhoto = photo.original;
+    }
+  }
 
   String? _selectedSubject;
   String _topic = '';
@@ -83,12 +103,15 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final File? croppedFile = await ImageInputService.pickAndCrop(source, cropTitle: 'Soruyu kırp');
-      if (croppedFile == null) return;
+      final photo = await ImageInputService.pickAndCropKeepingOriginal(source, cropTitle: 'Soruyu kırp');
+      if (photo == null) return;
 
       if (mounted) {
         setState(() {
-          _selectedImage = croppedFile;
+          // Çözüm eski fotoğrafın tam haliyse yeni fotoğrafınkine geçer (anahtar açık kalır)
+          if (_solutionFromPhoto) _solutionImage = photo.original;
+          _selectedImage = photo.cropped;
+          _originalPhoto = photo.original;
         });
       }
     } catch (e, stack) {
@@ -485,6 +508,19 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
               value: _correctAnswer,
               onChanged: (value) => setState(() => _correctAnswer = value),
             ),
+            // Kitapta sorunun üstünde çözülmüş sayfa: soru kısmı kırpıldı, tam hali çözüm olsun
+            // (ikinci kez fotoğraf çekmeye gerek kalmasın)
+            if (_originalPhoto != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Soru fotoğrafında çözüm de var', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text(
+                  'Kırpmadan önceki tam hali çözüm olarak saklanır; tekrar ederken gizli kalır.',
+                  style: TextStyle(fontSize: 13),
+                ),
+                value: _solutionFromPhoto,
+                onChanged: (value) => setState(() => _solutionImage = value ? _originalPhoto : null),
+              ),
             const SizedBox(height: 12),
             SolutionPhotoField(
               imagePath: _solutionImage?.path,
