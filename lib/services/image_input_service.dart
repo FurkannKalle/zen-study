@@ -42,7 +42,12 @@ class ImageInputService {
 
   /// Görseli alır ve kırpma ekranından geçirir; kullanıcı vazgeçerse null.
   /// Hatalar çağırana fırlatılır (kullanıcıya mesaj ve Sentry orada).
-  static Future<File?> pickAndCrop(ImageSource source, {required String cropTitle}) async {
+  static Future<File?> pickAndCrop(ImageSource source, {required String cropTitle}) async =>
+      (await pickAndCropKeepingOriginal(source, cropTitle: cropTitle))?.cropped;
+
+  /// [pickAndCrop] gibi, ama kırpılmamış tam hali de döner: kitapta sorunun üstünde çözülmüş bir
+  /// sayfada soru kısmı kırpılır, tam hali çözüm fotoğrafı olarak saklanabilir (tek fotoğraf yeter)
+  static Future<({File cropped, File original})?> pickAndCropKeepingOriginal(ImageSource source, {required String cropTitle}) async {
     final XFile? picked = await _picker.pickImage(
       source: source,
       maxWidth: 1600,
@@ -64,6 +69,6 @@ class ImageInputService {
         IOSUiSettings(title: cropTitle),
       ],
     );
-    return cropped == null ? null : File(cropped.path);
+    return cropped == null ? null : (cropped: File(cropped.path), original: File(picked.path));
   }
 }
