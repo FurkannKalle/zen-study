@@ -93,6 +93,41 @@ class _ReviewPageState extends State<ReviewPage> {
     );
   }
 
+  /// Kartta en fazla üç satır görünen notun tamamı (not 300 karaktere kadar olabilir)
+  void _showFullNote(String note) {
+    final colorScheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.lightbulb_outline, color: colorScheme.secondary, size: 22),
+                  const SizedBox(width: 8),
+                  Text('Not', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colorScheme.onSurface)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                note,
+                style: TextStyle(fontSize: 16, height: 1.5, color: colorScheme.onSurface.withValues(alpha: 0.85)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Tarih satırının sağındaki cevap düğmesi: cevap yoksa "Cevap ekle", varsa önce gizli
   /// ("Cevabı göster"), açılınca düzenleme. Ayrı satır yerine burada: kart küçük ekranda uzamasın.
   Widget _buildAnswerAction(Question question) {
@@ -597,7 +632,8 @@ class _ReviewPageState extends State<ReviewPage> {
         borderRadius: BorderRadius.circular(28),
         child: Stack(
           children: [
-            Column(
+            LayoutBuilder(
+              builder: (context, cardConstraints) => Column(
           children: [
             Expanded(
               child: Stack(
@@ -674,8 +710,13 @@ class _ReviewPageState extends State<ReviewPage> {
             ],
           ),
         ),
-        // Alt Bilgi Şeridi
-        Container(
+        // Alt Bilgi Şeridi: kartın en fazla %60'ı, fotoğrafa yer kalsın. Çok küçük ekran + büyük
+        // yazıda alttan kırpılır; kaydırılamaz, kartın kaydırma hareketiyle çakışmasın.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: cardConstraints.maxHeight * 0.6),
+          child: SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [Colors.transparent, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9)],
@@ -700,7 +741,9 @@ class _ReviewPageState extends State<ReviewPage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      question.topic, 
+                      question.topic,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const SizedBox(height: 8),
@@ -724,8 +767,11 @@ class _ReviewPageState extends State<ReviewPage> {
                         _buildAnswerAction(question),
                       ],
                     ),
+                    // Kartta en fazla üç satır; dokununca notun tamamı açılır
                     if (question.note?.trim().isNotEmpty == true)
-                      Padding(
+                      GestureDetector(
+                        onTap: () => _showFullNote(question.note!.trim()),
+                        child: Padding(
                         padding: const EdgeInsets.only(top: 12.0),
                         child: Container(
                           padding: const EdgeInsets.all(12),
@@ -751,6 +797,8 @@ class _ReviewPageState extends State<ReviewPage> {
                               Expanded(
                                 child: Text(
                                   question.note!,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
                                     fontSize: 14,
@@ -763,12 +811,16 @@ class _ReviewPageState extends State<ReviewPage> {
                           ),
                         ),
                       ),
+                      ),
                   ],
                 ),
               ),
+          ),
+        ),
             // Soru Etiketleri bitişi
           ],
         ),
+            ),
             if (swipeHint != null) Positioned.fill(child: swipeHint),
           ],
         ),

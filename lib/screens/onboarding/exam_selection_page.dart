@@ -54,7 +54,27 @@ class ExamSelectionPage extends StatelessWidget {
                   itemCount: exams.length,
                   itemBuilder: (context, index) {
                     final exam = exams[index];
-                    return InkWell(
+                    final radius = BorderRadius.circular(AppConstants.borderRadiusMd);
+                    // Gölge dış kutuda, zemin Material'da: renkli bir kutu dokunma dalgasını örtüyordu
+                    return Container(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Theme.of(context).cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: radius,
+                          side: BorderSide(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
                       onTap: () async {
                         final provider = context.read<QuestionProvider>();
                         await provider.saveUserExam(exam);
@@ -77,21 +97,7 @@ class ExamSelectionPage extends StatelessWidget {
                           }
                         }
                       },
-                      borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                          border: Border.all(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
+                      child: Center(
                         child: Text(
                           exam,
                           style: TextStyle(
@@ -99,6 +105,8 @@ class ExamSelectionPage extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                             color: Theme.of(context).colorScheme.primary,
                           ),
+                        ),
+                      ),
                         ),
                       ),
                     );

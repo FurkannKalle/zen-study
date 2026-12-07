@@ -671,7 +671,6 @@ class _HomePageState extends State<HomePage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -681,7 +680,12 @@ class _HomePageState extends State<HomePage> {
           )
         ],
       ),
-      child: ListTile(
+      // Zemin rengi Material'da: renkli bir kutu ListTile'ın dokunma dalgasını örtüyordu
+      child: Material(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         isThreeLine: true, // Alt yazı iki satır: konu + zorluk/gecikme
         contentPadding: const EdgeInsets.all(12),
         onTap: () {
@@ -737,6 +741,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         trailing: Icon(Icons.chevron_right, color: onSurface.withValues(alpha: 0.4)),
+        ),
       ),
     );
   }
