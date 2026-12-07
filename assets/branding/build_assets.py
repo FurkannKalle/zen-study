@@ -1,4 +1,4 @@
-﻿"""Zen Studyo logo varlıklarını tek kaynaktan üretir (SVG -> Edge headless -> PNG).
+"""Zen Studyo logo varlıklarını tek kaynaktan üretir (SVG -> Edge headless -> PNG).
 
 Kullanım: python -I build_assets.py <repo_kökü> <çalışma_klasörü>
 """
