@@ -81,10 +81,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   });
                 },
                 itemBuilder: (context, index) {
-                  return Padding(
+                  // Ortalı; küçük ekran + büyük yazıda sığmazsa dikey kaydırılır (sayfalar yatay kayar, çakışmaz)
+                  return Center(
+                    child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 40.0),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         // İkon Bölümü
                         Container(
@@ -126,6 +128,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         ),
                       ],
                     ),
+                    ),
                   );
                 },
               ),
@@ -146,7 +149,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             "Geç",
                             style: TextStyle(
                               fontSize: 16,
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                               fontWeight: FontWeight.w600,
                             ),
                           ),

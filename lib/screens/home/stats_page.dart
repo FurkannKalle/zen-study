@@ -392,7 +392,7 @@ class _StatsPageState extends State<StatsPage> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontStyle: FontStyle.italic,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
               ),
@@ -643,7 +643,7 @@ class _StatsPageState extends State<StatsPage> {
           if (stats.sessions.isEmpty)
              Text(
               'Tamamladığın her odak seansı burada bir ağaç olarak görünür.',
-              style: TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
+              style: TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             )
           else
             Wrap(
@@ -930,7 +930,7 @@ class _StatsPageState extends State<StatsPage> {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontStyle: FontStyle.italic,
-                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                                 ),
                               ),
                             ),

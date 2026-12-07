@@ -647,7 +647,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
       color = Theme.of(context).colorScheme.secondary; // Adaçayı Yeşili dengi
     } else {
       text = "$diff gün sonra";
-      color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6); // Muted Kahve / Gri dengi
+      color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7); // Muted Kahve / Gri dengi
     }
 
     return Row(

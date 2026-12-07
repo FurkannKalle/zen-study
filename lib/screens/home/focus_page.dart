@@ -112,16 +112,14 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
 
     showModalBottomSheet(
       context: context,
+      // Renk pencerenin kendisinde: ayrı renkli bir kutu derslerin dokunma dalgasını örtüyordu
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext context) {
-        return Container(
+        return Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -161,7 +159,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         subject,
                         style: TextStyle(
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                          color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
                         ),
                       ),
                       trailing: isSelected ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
