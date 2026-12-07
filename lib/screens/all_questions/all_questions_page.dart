@@ -13,6 +13,7 @@ import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
 import '../../widgets/answer_editor.dart';
 import '../../widgets/question_details_editor.dart';
+import '../../services/question_share_service.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class AllQuestionsPage extends StatefulWidget {
@@ -518,6 +519,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       showAnswerEditorSheet(context, question);
                     } else if (value == 'details') {
                       _editDetails(question);
+                    } else if (value == 'share') {
+                      QuestionShareService.share(context, question);
                     } else if (value == 'delete') {
                       _handleSoftDelete(context, question);
                     }
@@ -556,6 +559,14 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       child: ListTile(
                         leading: Icon(Icons.edit_note),
                         title: Text('Bilgileri düzenle'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'share',
+                      child: ListTile(
+                        leading: Icon(Icons.share_outlined),
+                        title: Text('Paylaş'),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
