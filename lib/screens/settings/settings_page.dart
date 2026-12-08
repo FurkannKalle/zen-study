@@ -13,8 +13,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:flutter/foundation.dart';
+import '../../core/constants.dart';
 import '../../services/backup_service.dart';
+import '../../services/crash_reporting.dart';
+import '../../services/review_service.dart';
 import '../../services/stats_service.dart';
+import '../../services/support_links.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/streak_provider.dart';
 class SettingsPage extends StatefulWidget {
@@ -27,6 +32,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   bool _isNotificationEnabled = true;
   TimeOfDay? _notificationTime;
+  bool _crashReportsEnabled = true;
   // pubspec.yaml'daki sürüm; elle yazılınca yeni sürümde eski kalıyordu
   String? _version;
 
@@ -35,6 +41,9 @@ class _SettingsPageState extends State<SettingsPage> {
     super.initState();
     _loadNotificationSettings();
     _loadVersion();
+    CrashReporting.isEnabled().then((enabled) {
+      if (mounted) setState(() => _crashReportsEnabled = enabled);
+    });
   }
 
   Future<void> _loadVersion() async {
@@ -153,6 +162,157 @@ class _SettingsPageState extends State<SettingsPage> {
         const SnackBar(content: Text('Bağlantı açılamadı. İnternet bağlantını kontrol et.')),
       );
     }
+  }
+
+  // --- DESTEK ---
+
+  Future<void> _sendFeedback(String email) async {
+    final platformName = defaultTargetPlatform == TargetPlatform.iOS ? 'iOS' : 'Android';
+    bool launched = false;
+    try {
+      launched = await launchUrl(
+        feedbackMailUri(email, version: _version, platformName: platformName),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+    }
+    if (!launched) {
+      // E-posta uygulaması yoksa adres yine de kaybolmasın
+      await Clipboard.setData(ClipboardData(text: email));
+      _showSnack('E-posta uygulaması açılamadı. Adres panoya kopyalandı: $email');
+    }
+  }
+
+  Future<void> _rateApp() async {
+    final opened = await ReviewService.instance.openStoreListing(appStoreId: AppConstants.appStoreId);
+    if (!opened) _showSnack('Mağaza sayfası açılamadı.');
+  }
+
+  Future<void> _shareApp() async {
+    // iPad'de paylaşım penceresinin konumu için gerekli
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(ShareParams(
+        text: appShareText(storeUrl(defaultTargetPlatform)),
+        subject: AppConstants.appName,
+        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      ));
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      _showSnack('Paylaşım menüsü açılamadı.');
+    }
+  }
+
+  /// Destek kartındaki bir satır (diğer kartlardaki satırlarla aynı görünüm)
+  Widget _supportTile(ThemeData theme, {required IconData icon, required String title, String? subtitle, required VoidCallback onTap}) {
+    return ListTile(
+      leading: Icon(icon, color: theme.colorScheme.primary),
+      title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    );
+  }
+
+  Future<void> _toggleCrashReports(bool enabled) async {
+    setState(() => _crashReportsEnabled = enabled);
+    try {
+      await CrashReporting.setEnabled(enabled);
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      if (mounted) setState(() => _crashReportsEnabled = !enabled);
+      _showSnack('Ayar kaydedilemedi. Lütfen tekrar dene.');
+      return;
+    }
+    // Çalışırken yeniden başlatılmaz; kapatmak ise hemen geçerli
+    if (enabled) _showSnack('Hata raporları uygulamayı yeniden açtığında başlar.');
+  }
+
+  /// Hata raporları anahtarı, gizlilik politikası ve açık kaynak lisansları
+  Widget _buildPrivacyCard(ThemeData theme) {
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(Icons.bug_report_outlined, color: theme.colorScheme.primary),
+            title: Text('Hata Raporları', style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
+            subtitle: const Text('Uygulama hata verirse teknik ayrıntılar geliştiriciye iletilir. Soruların, fotoğrafların ve notların gönderilmez.'),
+            trailing: Switch(
+              value: _crashReportsEnabled,
+              onChanged: (value) {
+                HapticFeedback.lightImpact();
+                _toggleCrashReports(value);
+              },
+              activeThumbColor: theme.colorScheme.primary,
+            ),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              _toggleCrashReports(!_crashReportsEnabled);
+            },
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+          Divider(height: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+          _supportTile(theme,
+              icon: Icons.privacy_tip_outlined,
+              title: 'Gizlilik Politikası',
+              onTap: () => _launchUrl('https://incredible-houseboat-c4a.notion.site/Zen-Study-Privacy-Policy-3e5942423f778001b958ff9ff77f7254?pvs=143')),
+          Divider(height: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+          _supportTile(theme,
+              icon: Icons.description_outlined,
+              title: 'Açık Kaynak Lisansları',
+              subtitle: 'Kullanılan paketler ve yazı tipi.',
+              onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: AppConstants.appName,
+                    applicationVersion: _version == null ? null : 'Sürüm $_version',
+                  )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSupportCard(ThemeData theme) {
+    final email = AppConstants.supportEmail;
+    final tiles = <Widget>[
+      if (email != null)
+        _supportTile(theme,
+            icon: Icons.mail_outline,
+            title: 'Geri Bildirim Gönder',
+            subtitle: 'Bir hata ya da önerin varsa e-postayla yaz.',
+            onTap: () => _sendFeedback(email)),
+      if (canOpenStoreListing(defaultTargetPlatform))
+        _supportTile(theme,
+            icon: Icons.star_outline,
+            title: 'Uygulamayı Değerlendir',
+            subtitle: 'Mağazada puan ver ya da yorum yaz.',
+            onTap: _rateApp),
+      _supportTile(theme,
+          icon: Icons.share_outlined,
+          title: 'Arkadaşınla Paylaş',
+          subtitle: 'Uygulamanın bağlantısını gönder.',
+          onTap: _shareApp),
+    ];
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+            tiles[i],
+          ],
+        ],
+      ),
+    );
   }
 
   // --- YEDEKLEME ---
@@ -348,41 +508,42 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
+      // Başlık dahil bütün sayfa tek liste: başlık sabitken küçük ekranda kartlara yer kalmıyordu
       body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 40),
-            // App Logo veya Zen Icon
-            Center(
-              child: Icon(
-                Icons.spa,
-                size: 80,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            // App Name
-            Text(
-              'Zen Studyo',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Version
-            Text(
-              _version == null ? '' : 'Sürüm $_version',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: Colors.grey.shade600,
-              ),
-            ),
-            const SizedBox(height: 40),
-            // Settings List
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 children: [
+                  const SizedBox(height: 40),
+                  // App Logo veya Zen Icon
+                  Center(
+                    child: Icon(
+                      Icons.spa,
+                      size: 80,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // App Name
+                  Center(
+                    child: Text(
+                      'Zen Studyo',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Version
+                  Center(
+                    child: Text(
+                      _version == null ? '' : 'Sürüm $_version',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 40),
                   // --- Bildirim Ayarı ---
                   Card(
                     elevation: 0,
@@ -554,29 +715,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
                   const SizedBox(height: 12),
 
-                  // --- Gizlilik Politikası ---
-                  Card(
-                    elevation: 0,
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    child: ListTile(
-                      leading: Icon(Icons.privacy_tip_outlined, color: theme.colorScheme.primary),
-                      title: Text(
-                        'Gizlilik Politikası',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-                      onTap: () => _launchUrl('https://incredible-houseboat-c4a.notion.site/Zen-Study-Privacy-Policy-3e5942423f778001b958ff9ff77f7254?pvs=143'),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                  ),
+                  // --- Destek: geri bildirim, değerlendirme, paylaşma ---
+                  _buildSupportCard(theme),
+
+                  const SizedBox(height: 12),
+
+                  // --- Gizlilik: hata raporları, gizlilik politikası, lisanslar ---
+                  _buildPrivacyCard(theme),
                 ],
-              ),
-            ),
-          ],
         ),
       ),
     );

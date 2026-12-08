@@ -27,12 +27,13 @@ class ExamPreviewPage extends StatefulWidget {
 class _ExamPreviewPageState extends State<ExamPreviewPage> {
   bool _counted = false;
 
-  /// İlk paylaşım/yazdırmada deneme sayılır ve (bir kez) mağaza puanı istenir
+  /// İlk paylaşım/yazdırmada deneme sayılır; kurallar izin verirse mağaza puanı istenir
+  /// (birkaç günlük kullanımdan sonra, en fazla 3 kez, 120 gün arayla: ReviewService)
   void _markUsed() {
     if (_counted) return;
     _counted = true;
     StatsService.instance.incrementPdfCount();
-    ReviewService.instance.askForReview(context);
+    ReviewService.instance.maybeAskForReview();
   }
 
   Future<void> _share() async {

@@ -38,7 +38,8 @@ class BackupService {
   static const String appId = 'zen_study';
   static const int formatVersion = 1;
 
-  /// Yedeğe giren tercihler. 'has_asked_for_review' ve 'isFirstTime' bilerek dışarıda.
+  /// Yedeğe giren tercihler. 'isFirstTime' ve mağaza puanı sayaçları (ReviewService, 'review_*')
+  /// bilerek dışarıda: cihaza özgüler.
   static const List<String> prefKeys = [
     'selectedExam',
     'customExamDate', // "Diğer" sınavı için kullanıcının seçtiği tarih

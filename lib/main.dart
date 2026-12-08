@@ -14,6 +14,9 @@ import 'screens/splash/zen_intro_page.dart';
 import 'package:home_widget/home_widget.dart';
 import 'services/notification_service.dart';
 import 'services/focus_service.dart';
+import 'services/review_service.dart';
+import 'services/crash_reporting.dart';
+import 'core/licenses.dart';
 import 'providers/theme_provider.dart';
 import 'providers/streak_provider.dart';
 
@@ -22,6 +25,15 @@ void main() async {
   // hatalar zaten Sentry'ye gidiyor
   if (kReleaseMode) {
     debugPrint = (String? message, {int? wrapWidth}) {};
+  }
+
+  // Kullanıcı Ayarlar'dan hata raporlarını kapattıysa Sentry hiç başlatılmaz, hiçbir şey gönderilmez
+  // (uygulamadaki Sentry.captureException çağrıları o zaman sessizce boşa düşer).
+  // Tercihi okumak için binding'in hazır olması gerekiyor.
+  WidgetsFlutterBinding.ensureInitialized();
+  if (!await CrashReporting.isEnabled()) {
+    await _startApp();
+    return;
   }
 
   // Sentry en başta başlatılır ki açılış adımlarındaki hatalar da raporlansın.
@@ -47,6 +59,12 @@ Future<void> _startApp() async {
   if (defaultTargetPlatform == TargetPlatform.iOS) {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
   }
+
+  // Mağaza puanı "birkaç günlük kullanımdan sonra" istensin diye kullanım günleri sayılır
+  ReviewService.instance.start();
+
+  // Paketlerin lisansları lisans sayfasında kendiliğinden görünür; uygulamaya gömülü yazı tipininki burada eklenir
+  registerBundledLicenses();
 
   // Açılış adımlarından biri başarısız olsa bile uygulama varsayılanlarla açılır
   String? initialExam;
