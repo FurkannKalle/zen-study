@@ -66,6 +66,7 @@ class _ScratchpadOverlayState extends State<ScratchpadOverlay> {
                       label: const Text('Temizle', style: TextStyle(color: Colors.white)),
                     ),
                     IconButton(
+                      tooltip: 'Kapat', // ekran okuyucu da düğmeyi böyle duyurur
                       onPressed: widget.onClose,
                       icon: const Icon(Icons.close, color: Colors.white, size: 28),
                     ),
