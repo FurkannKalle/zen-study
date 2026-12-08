@@ -25,8 +25,8 @@
     private static final java.io.ObjectStreamField[] serialPersistentFields;
     private void writeObject(java.io.ObjectOutputStream);
     private void readObject(java.io.ObjectInputStream);
-    java.io.ObjectStreamMethodData writeReplace();
-    java.io.ObjectStreamMethodData readResolve();
+    java.lang.Object writeReplace();
+    java.lang.Object readResolve();
 }
 
 # ==========================================
