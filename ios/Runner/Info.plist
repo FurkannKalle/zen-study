@@ -5,7 +5,11 @@
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>
-		<string>$(DEVELOPMENT_LANGUAGE)</string>
+		<string>tr</string>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>tr</string>
+		</array>
 		<key>CFBundleDisplayName</key>
 		<string>Zen Studyo</string>
 		<key>CFBundleExecutable</key>
@@ -66,10 +70,14 @@
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>NSCameraUsageDescription</key>
-		<string>Soruların fotoğrafını çekebilmeniz için kameraya erişim izni gereklidir.</string>
+		<string>Soruların ve çözümlerinin fotoğrafını çekebilmen için kameraya erişim gerekiyor.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Galeriden soru seçebilmeniz için fotoğraf kütüphanesine erişim izni gereklidir.</string>
+		<string>Galerindeki bir soru ya da çözüm fotoğrafını seçebilmen için fotoğraflarına erişim gerekiyor.</string>
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Paylaştığın soru fotoğraflarını galerine kaydedebilmen için gerekiyor.</string>
 		<key>UIStatusBarHidden</key>
 		<true/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>

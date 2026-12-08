@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'; // kReleaseMode için gerekli
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -39,6 +40,13 @@ void main() async {
 
 Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Açılış ekranı tam ekran (flutter_native_splash `fullscreen: true`, Info.plist'te UIStatusBarHidden).
+  // iOS'ta durum çubuğu (saat, pil) uygulama boyunca gizli kalıyordu; burada geri getirilir.
+  // Android'de açılış teması bitince kendiliğinden döner.
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+  }
 
   // Açılış adımlarından biri başarısız olsa bile uygulama varsayılanlarla açılır
   String? initialExam;
