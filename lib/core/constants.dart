@@ -17,6 +17,16 @@ String examCountdownLabel(String? exam) =>
 class AppConstants {
   static const String appName = 'Zen Studyo';
 
+  // Mağaza ve destek (Ayarlar > Destek)
+  static const String playStoreUrl = 'https://play.google.com/store/apps/details?id=com.zenstudyo.app';
+
+  /// App Store Connect'te uygulama oluşturulunca verilen sayısal numara (ör. '6741234567').
+  /// Boşken iOS'ta "Uygulamayı Değerlendir" gizli, "Arkadaşınla Paylaş" Play bağlantısını verir.
+  static const String? appStoreId = null;
+
+  /// "Geri Bildirim Gönder" adresi (uygulamaya özel destek adresi); boşken satır gizli
+  static const String? supportEmail = null;
+
   // Zen Theme Colors
   static const Color backgroundZen = Color(0xFFF9F6F0); // Warm Oat / Beige
   static const Color cardColor = Color(0xFFFFFFFF); // Off-white / Pure white for cards

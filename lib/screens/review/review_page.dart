@@ -9,6 +9,7 @@ import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../providers/streak_provider.dart';
 import '../../core/constants.dart';
+import '../../services/review_service.dart';
 import '../../widgets/answer_editor.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../../widgets/scratchpad_overlay.dart';
@@ -365,6 +366,8 @@ class _ReviewPageState extends State<ReviewPage> {
                       onEnd: () {
                         HapticFeedback.mediumImpact();
                         setState(() => _finished = true);
+                        // Bir çalışma seansı bitti: kurallar izin verirse mağaza puanı istenir
+                        if (_deck.length >= reviewMinDeckSize) ReviewService.instance.maybeAskForReview();
                       },
                       backCardOffset: const Offset(0, 30),
                       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),

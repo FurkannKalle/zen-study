@@ -69,6 +69,7 @@ flutter:
     - assets/sounds/
     - assets/splash_logo.png
     - assets/splash_logo_dark.png
+    - assets/fonts/OFL.txt # Quicksand lisansı: Ayarlar > Açık Kaynak Lisansları'nda gösterilir (OFL bunu şart koşar)
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
