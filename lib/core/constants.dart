@@ -24,8 +24,8 @@ class AppConstants {
   /// Boşken iOS'ta "Uygulamayı Değerlendir" gizli, "Arkadaşınla Paylaş" Play bağlantısını verir.
   static const String? appStoreId = null;
 
-  /// "Geri Bildirim Gönder" adresi (uygulamaya özel destek adresi); boşken satır gizli
-  static const String? supportEmail = null;
+  /// "Geri Bildirim Gönder" adresi (uygulamaya özel destek adresi; gizlilik politikasındaki iletişim adresiyle aynı)
+  static const String supportEmail = 'zennstudy.app@gmail.com';
 
   // Zen Theme Colors
   static const Color backgroundZen = Color(0xFFF9F6F0); // Warm Oat / Beige

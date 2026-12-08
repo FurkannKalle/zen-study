@@ -263,7 +263,7 @@ class _SettingsPageState extends State<SettingsPage> {
           _supportTile(theme,
               icon: Icons.privacy_tip_outlined,
               title: 'Gizlilik Politikası',
-              onTap: () => _launchUrl('https://incredible-houseboat-c4a.notion.site/Zen-Study-Privacy-Policy-3e5942423f778001b958ff9ff77f7254?pvs=143')),
+              onTap: () => _launchUrl('https://incredible-houseboat-c4a.notion.site/Zen-Studyo-Gizlilik-Politikas-3e5942423f778001b958ff9ff77f7254')),
           Divider(height: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
           _supportTile(theme,
               icon: Icons.description_outlined,
@@ -280,14 +280,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildSupportCard(ThemeData theme) {
-    final email = AppConstants.supportEmail;
     final tiles = <Widget>[
-      if (email != null)
-        _supportTile(theme,
-            icon: Icons.mail_outline,
-            title: 'Geri Bildirim Gönder',
-            subtitle: 'Bir hata ya da önerin varsa e-postayla yaz.',
-            onTap: () => _sendFeedback(email)),
+      _supportTile(theme,
+          icon: Icons.mail_outline,
+          title: 'Geri Bildirim Gönder',
+          subtitle: 'Bir hata ya da önerin varsa e-postayla yaz.',
+          onTap: () => _sendFeedback(AppConstants.supportEmail)),
       if (canOpenStoreListing(defaultTargetPlatform))
         _supportTile(theme,
             icon: Icons.star_outline,

@@ -65,8 +65,7 @@ void main() {
     expect(find.text('Uygulamayı Değerlendir'), findsOneWidget); // test platformu Android
     expect(find.text('Arkadaşınla Paylaş'), findsOneWidget);
     expect(find.text('Gizlilik Politikası'), findsOneWidget);
-    // Destek adresi tanımlanana kadar gizli
-    expect(find.text('Geri Bildirim Gönder'), AppConstants.supportEmail == null ? findsNothing : findsOneWidget);
+    expect(find.text('Geri Bildirim Gönder'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
