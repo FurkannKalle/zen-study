@@ -75,9 +75,9 @@ Beklenen sonuç: herkes için (PEGI 3 / 3+).
 
 ### Uygulama adı (en fazla 30 karakter)
 
-Zen Studyo: Soru Defteri
+Zen Studyo Yanlış Soru Defteri
 
-Alternatif: yalnızca "Zen Studyo".
+Tam 30 karakter (iki nokta eklenirse 31 olup sınırı aşar). Telefonda simgenin altında yine "Zen Studyo" yazar; bu uzun ad yalnızca mağazada görünür.
 
 ### Kısa açıklama (en fazla 80 karakter)
 
