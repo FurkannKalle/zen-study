@@ -253,4 +253,72 @@ void main() {
     expect(isWideLandscape(tablet10Landscape), isTrue);
     expect(isWideLandscape(const Size(560, 320)), isFalse); // dar pencere (bölünmüş ekran)
   });
+
+  group('yuvarlak köşeler temada', () {
+    setUp(() => SharedPreferences.setMockInitialValues({})); // ThemeProvider tercihi okur
+
+    for (final dark in [false, true]) {
+      test(dark ? 'koyu tema' : 'açık tema', () {
+        final provider = ThemeProvider();
+        final theme = dark ? provider.darkTheme : provider.lightTheme;
+        final md = BorderRadius.circular(16);
+        expect((theme.inputDecorationTheme.border as OutlineInputBorder).borderRadius, md);
+        expect((theme.inputDecorationTheme.enabledBorder as OutlineInputBorder).borderRadius, md);
+        expect(theme.inputDecorationTheme.filled, isTrue);
+        expect((theme.popupMenuTheme.shape as RoundedRectangleBorder).borderRadius, md);
+        expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
+        expect((theme.snackBarTheme.shape as RoundedRectangleBorder).borderRadius, md);
+        expect((theme.dialogTheme.shape as RoundedRectangleBorder).borderRadius, BorderRadius.circular(24));
+        expect(theme.chipTheme.shape, isA<StadiumBorder>());
+      });
+    }
+  });
+
+  group('yüzen SnackBar', () {
+    Future<double> snackBarWidth(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeProvider().lightTheme,
+        builder: withAdaptiveSnackBars,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Soru kaydedildi.'))),
+              child: const Text('göster'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('göster'));
+      await tester.pumpAndSettle();
+      return tester.getSize(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first).width;
+    }
+
+    testWidgets('dikey telefonda ekran genişliğinde', (tester) async {
+      expect(await snackBarWidth(tester, const Size(390, 844)), 390 - 30);
+    });
+
+    testWidgets('tablette ve yatay telefonda ortada, sınırlı genişlikte', (tester) async {
+      for (final size in [tablet10Landscape, phoneLandscape]) {
+        expect(await snackBarWidth(tester, size), kSnackBarWidth);
+        final rect = tester.getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first);
+        expect(rect.center.dx, closeTo(size.width / 2, 1));
+      }
+    });
+  });
+
+  testWidgets('soru eklemede Ders listesi yuvarlak açılır, alanlar çerçeveli', (tester) async {
+    await pumpApp(tester, const Size(390, 844), const AddQuestionPage());
+    final dropdown = tester.widget<DropdownButton<String>>(find.byType(DropdownButton<String>));
+    expect(dropdown.borderRadius, BorderRadius.circular(16));
+    // Ders ve Konu da Not ve Etiket gibi temadaki çerçeveyi kullanır (alt çizgi değil)
+    final decorators = tester.widgetList<InputDecorator>(find.byType(InputDecorator));
+    final theme = Theme.of(tester.element(find.byType(AddQuestionPage)));
+    for (final decorator in decorators) {
+      final decoration = decorator.decoration.applyDefaults(theme.inputDecorationTheme);
+      expect(decoration.enabledBorder, isA<OutlineInputBorder>());
+    }
+  });
 }

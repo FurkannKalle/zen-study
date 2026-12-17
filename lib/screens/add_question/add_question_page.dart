@@ -338,6 +338,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                 
                 return DropdownButtonFormField<String>(
                   dropdownColor: Theme.of(context).cardColor,
+                  // Açılan liste de alanlar gibi yuvarlak (varsayılanı 2 px, neredeyse köşeli)
+                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
                   decoration: const InputDecoration(labelText: 'Ders'),
                   initialValue: _selectedSubject,
                   items: currentSubjects.map((subject) {
@@ -379,7 +381,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                   alignment: Alignment.topLeft,
                   child: Material(
                     elevation: 4.0,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+                    clipBehavior: Clip.antiAlias, // kayan liste köşelerden taşmasın
                     color: Theme.of(context).cardColor,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -421,19 +424,6 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                 labelText: 'Not (isteğe bağlı)',
                 hintText: 'Örn: Formülü karıştırdım, işlem hatası yaptım',
                 prefixIcon: Icon(Icons.edit_note, color: Theme.of(context).colorScheme.secondary),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                  borderSide: BorderSide(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.5)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-                ),
-                filled: true,
-                fillColor: Theme.of(context).scaffoldBackgroundColor,
               ),
               onChanged: (value) => _note = value,
             ),
@@ -461,17 +451,6 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                     labelText: 'Etiket (isteğe bağlı)',
                     hintText: 'Örn: Deneme 1, Çıkmış Sorular',
                     prefixIcon: Icon(Icons.label_outline, color: Theme.of(context).colorScheme.secondary),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                      borderSide: BorderSide(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.5)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-                    ),
-                    filled: true,
-                    fillColor: Theme.of(context).scaffoldBackgroundColor,
                   ),
                   onChanged: (value) => _category = value, 
                 );
@@ -481,7 +460,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                   alignment: Alignment.topLeft,
                   child: Material(
                     elevation: 4.0,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+                    clipBehavior: Clip.antiAlias, // kayan liste köşelerden taşmasın
                     color: Theme.of(context).cardColor,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: 200, maxWidth: MediaQuery.of(context).size.width - 48),

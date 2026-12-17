@@ -11,6 +11,9 @@ const double kMediumWidth = 600;
 /// Liste ve formların en büyük genişliği: tablette satırlar ve alanlar ekranı boydan boya kaplamasın
 const double kContentMaxWidth = 720;
 
+/// Geniş pencerede (yatay telefon, tablet) yüzen SnackBar'ın genişliği
+const double kSnackBarWidth = 560;
+
 /// Yatay ve yeterince geniş pencere (yatay telefon, yatay tablet): gezinme çubuğu yana geçer,
 /// dikeyde sığmayan sayfalar iki sütuna bölünür
 bool isWideLandscape(Size size) => size.width >= kMediumWidth && size.width > size.height;
@@ -94,4 +97,19 @@ class CenteredScrollView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// MaterialApp.builder için: geniş pencerede yüzen SnackBar ekranın bir ucundan öbürüne uzanıp
+/// yan gezinme çubuğuna ve "Soru ekle" düğmesine binmesin, ortada [kSnackBarWidth] genişlikte dursun.
+/// Genişlik temaya sabit yazılamaz (dar telefonda taşar), pencereye göre burada verilir. Theme her
+/// zaman sarılır: dönünce ağacın şekli değişip açık sayfalar sıfırlanmasın.
+Widget withAdaptiveSnackBars(BuildContext context, Widget? child) {
+  final theme = Theme.of(context);
+  final wide = MediaQuery.sizeOf(context).width >= kMediumWidth;
+  return Theme(
+    data: theme.copyWith(
+      snackBarTheme: theme.snackBarTheme.copyWith(width: wide ? kSnackBarWidth : null),
+    ),
+    child: child ?? const SizedBox.shrink(),
+  );
 }

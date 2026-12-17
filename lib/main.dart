@@ -17,6 +17,7 @@ import 'services/focus_service.dart';
 import 'services/review_service.dart';
 import 'services/crash_reporting.dart';
 import 'core/licenses.dart';
+import 'core/responsive.dart';
 import 'providers/theme_provider.dart';
 import 'providers/streak_provider.dart';
 
@@ -152,6 +153,7 @@ class SoruTakipApp extends StatelessWidget {
           theme: themeProvider.lightTheme,
           darkTheme: themeProvider.darkTheme,
           themeMode: themeProvider.themeMode,
+          builder: withAdaptiveSnackBars,
           locale: const Locale('tr', 'TR'),
           supportedLocales: const [
             Locale('tr', 'TR'),

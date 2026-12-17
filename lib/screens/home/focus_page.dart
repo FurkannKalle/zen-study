@@ -114,10 +114,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     showModalBottomSheet(
       context: context,
       // Renk pencerenin kendisinde: ayrı renkli bir kutu derslerin dokunma dalgasını örtüyordu
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Theme.of(context).colorScheme.surface, // köşeler temadan (24)
       builder: (BuildContext context) {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),

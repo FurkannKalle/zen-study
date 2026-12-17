@@ -243,8 +243,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                             ),
                             selectedColor: Theme.of(context).colorScheme.primary,
                             backgroundColor: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                            // Üstteki ders çipleriyle aynı hap biçimi
+                            shape: StadiumBorder(
                               side: BorderSide(color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent),
                             ),
                             showCheckmark: false,

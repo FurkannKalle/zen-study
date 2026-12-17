@@ -80,7 +80,6 @@ class _MainLayoutState extends State<MainLayout> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           "Çıkış",
           style: TextStyle(

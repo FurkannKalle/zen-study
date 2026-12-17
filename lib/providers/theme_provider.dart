@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/constants.dart';
 
 class ThemeProvider extends ChangeNotifier {
   /// 'system' | 'light' | 'dark'
@@ -44,7 +45,7 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   ThemeData get lightTheme {
-    return ThemeData(
+    return _withAppShapes(ThemeData(
       brightness: Brightness.light,
       primaryColor: const Color(0xFF1A3626), // Koyu Orman Yeşili
       scaffoldBackgroundColor: const Color(0xFFF9F6F0), // Yulaf
@@ -79,7 +80,7 @@ class ThemeProvider extends ChangeNotifier {
         bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626)),
         titleLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontWeight: FontWeight.bold),
       ),
-    );
+    ));
   }
 
   // Gece Ormanı paleti: tüm yüzeyler aynı yeşil aileden (önceden Material'ın gri/mor varsayılanları karışıyordu).
@@ -89,7 +90,7 @@ class ThemeProvider extends ChangeNotifier {
   static const Color _nightTitle = Color(0xFFF4F1EA);
 
   ThemeData get darkTheme {
-    return ThemeData(
+    return _withAppShapes(ThemeData(
       brightness: Brightness.dark,
       primaryColor: const Color(0xFFF9F6F0), // Yulaf
       scaffoldBackgroundColor: _nightBackground,
@@ -129,6 +130,54 @@ class ThemeProvider extends ChangeNotifier {
         bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
         titleLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontWeight: FontWeight.bold),
       ),
+    ));
+  }
+
+  /// Uygulamanın köşe dili tek yerde: alanlar, menüler ve bildirimler 16, diyaloglar ve alt
+  /// pencereler 24 (AppConstants.borderRadiusMd / Lg). Material'ın varsayılanları açılır menüde 2–4,
+  /// metin alanında alt çizgi, bildirim şeridinde düz köşe veriyordu.
+  static ThemeData _withAppShapes(ThemeData base) {
+    final colorScheme = base.colorScheme;
+    final md = BorderRadius.circular(AppConstants.borderRadiusMd);
+    OutlineInputBorder outline(Color color, [double width = 1]) =>
+        OutlineInputBorder(borderRadius: md, borderSide: BorderSide(color: color, width: width));
+    return base.copyWith(
+      // Bütün metin alanları ve açılır listeler aynı yuvarlak, dolgulu çerçevede (önceden Ders ve
+      // Konu alt çizgili, hemen altındaki Not ve Etiket çerçeveliydi)
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: base.scaffoldBackgroundColor,
+        border: outline(colorScheme.secondary.withValues(alpha: 0.5)),
+        enabledBorder: outline(colorScheme.secondary.withValues(alpha: 0.5)),
+        focusedBorder: outline(colorScheme.primary, 2),
+        errorBorder: outline(colorScheme.error),
+        focusedErrorBorder: outline(colorScheme.error, 2),
+        disabledBorder: outline(colorScheme.onSurface.withValues(alpha: 0.12)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(shape: RoundedRectangleBorder(borderRadius: md)),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.borderRadiusLg)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppConstants.borderRadiusLg)),
+        ),
+      ),
+      // Ekranın altına yapışık düz şerit yerine yüzen, yuvarlak bildirim
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: md),
+      ),
+      // Rengi Material'ın varsayılanı, yalnızca köşe 4 yerine 8
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: base.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.9)
+              : Colors.grey.shade700.withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+      chipTheme: const ChipThemeData(shape: StadiumBorder()),
     );
   }
 }

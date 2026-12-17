@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../core/constants.dart';
 import '../models/question_model.dart';
 import '../providers/question_provider.dart';
 
@@ -89,8 +90,6 @@ class _QuestionDetailsSheetState extends State<_QuestionDetailsSheet> {
       ...provider.currentSubjects,
       if (!provider.currentSubjects.contains(_current.subject)) _current.subject,
     ];
-    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12));
-
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
@@ -109,7 +108,9 @@ class _QuestionDetailsSheetState extends State<_QuestionDetailsSheet> {
               DropdownButtonFormField<String>(
                 initialValue: _subject,
                 dropdownColor: Theme.of(context).cardColor,
-                decoration: InputDecoration(labelText: 'Ders', border: border),
+                // Açılan liste de alanlar gibi yuvarlak (varsayılanı 2 px, neredeyse köşeli)
+                borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+                decoration: const InputDecoration(labelText: 'Ders'),
                 items: [for (final s in subjects) DropdownMenuItem(value: s, child: Text(s))],
                 onChanged: (value) {
                   if (value != null) setState(() => _subject = value);
@@ -133,10 +134,9 @@ class _QuestionDetailsSheetState extends State<_QuestionDetailsSheet> {
                 maxLines: 3,
                 minLines: 1,
                 maxLength: 300,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Not (isteğe bağlı)',
                   hintText: 'Örn: Formülü karıştırdım, işlem hatası yaptım',
-                  border: border,
                 ),
               ),
               const SizedBox(height: 8),
@@ -183,18 +183,15 @@ class _QuestionDetailsSheetState extends State<_QuestionDetailsSheet> {
         controller: controller,
         focusNode: focusNode,
         maxLength: maxLength,
-        decoration: InputDecoration(
-          labelText: label,
-          errorText: errorText,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+        decoration: InputDecoration(labelText: label, errorText: errorText),
         onChanged: onChanged,
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(
         alignment: Alignment.topLeft,
         child: Material(
           elevation: 4,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+          clipBehavior: Clip.antiAlias, // kayan liste köşelerden taşmasın
           color: Theme.of(context).cardColor,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: 200, maxWidth: MediaQuery.of(context).size.width - 40),

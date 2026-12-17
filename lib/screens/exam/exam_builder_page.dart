@@ -159,11 +159,10 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
             maxLength: 60,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: 'Deneme başlığı',
               hintText: 'Örn: TYT Matematik tekrar',
               counterText: '',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
           ),
           const SizedBox(height: 20),
