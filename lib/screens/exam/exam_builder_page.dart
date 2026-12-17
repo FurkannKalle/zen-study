@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../../core/responsive.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../services/pdf_service.dart';
@@ -150,8 +151,9 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Deneme Oluştur')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // Tablette seçenekler ortada, okunaklı genişlikte (kaydırma bütün ekranda çalışır)
+      body: LayoutBuilder(builder: (context, constraints) => ListView(
+        padding: centeredInsets(context, constraints.maxWidth, top: 8, bottom: 24),
         children: [
           TextField(
             controller: _title,
@@ -189,10 +191,11 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
           _sectionTitle(context, 'Cevaplar'),
           ..._buildAnswerOptions(selection),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Padding(
+        child: CenteredContent(
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton.icon(
             onPressed: selection.isEmpty || _building ? null : () => _preview(selection),
@@ -208,6 +211,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
           ),
+        ),
         ),
       ),
     );

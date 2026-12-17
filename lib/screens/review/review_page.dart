@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../providers/streak_provider.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../../services/review_service.dart';
 import '../../widgets/answer_editor.dart';
 import '../../widgets/full_screen_image_viewer.dart';
@@ -356,27 +358,10 @@ class _ReviewPageState extends State<ReviewPage> {
                     backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                   ),
                   Expanded(
-                    child: CardSwiper(
-                      controller: controller,
-                      cardsCount: _deck.length,
-                      onSwipe: _onSwipe,
-                      numberOfCardsDisplayed: displayCount,
-                      // Aşağı kaydırmanın karşılığı yok; yalnızca Zor / Orta / Kolay yönleri
-                      allowedSwipeDirection: const AllowedSwipeDirection.only(left: true, right: true, up: true),
-                      onEnd: () {
-                        HapticFeedback.mediumImpact();
-                        setState(() => _finished = true);
-                        // Bir çalışma seansı bitti: kurallar izin verirse mağaza puanı istenir
-                        if (_deck.length >= reviewMinDeckSize) ReviewService.instance.maybeAskForReview();
-                      },
-                      backCardOffset: const Offset(0, 30),
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-                      cardBuilder: (context, index, percentThresholdX, percentThresholdY) {
-                        return _buildCardWidget(_deck[index], percentThresholdX, percentThresholdY);
-                      },
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => _buildDeckArea(constraints, displayCount),
                     ),
                   ),
-                  _buildLegend(),
                 ],
               ),
           ),
@@ -390,6 +375,107 @@ class _ReviewPageState extends State<ReviewPage> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  // Dikey ekranda kartın en büyük genişliği; tablette bundan geniş kart fotoğrafı fazla kırpıyordu
+  static const double _deckMaxWidth = 600;
+
+  /// Kart destesi ve Zor / Orta / Kolay düğmeleri. Dikeyde düğmeler altta, kart tablette sınırlı
+  /// genişlikte; yatay ekranda (telefon ya da tablet) kart solda, düğmeler sağda.
+  Widget _buildDeckArea(BoxConstraints constraints, int displayCount) {
+    final size = Size(constraints.maxWidth, constraints.maxHeight);
+    final short = isShortHeight(size);
+    Widget swiper(double width, double height) => Center(
+          heightFactor: 1, // kartın boyu kadar; dikeyde kart ve düğmeler ekranın ortasında birlikte durur
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: _buildSwiper(displayCount, short: short),
+          ),
+        );
+
+    if (isWideLandscape(size)) {
+      const panelWidth = 220.0;
+      final deckWidth = math.min(constraints.maxWidth - panelWidth, 1000.0);
+      return Row(
+        children: [
+          Expanded(child: swiper(deckWidth, constraints.maxHeight)),
+          SizedBox(width: panelWidth, child: _buildSideLegend()),
+        ],
+      );
+    }
+    final deckWidth = math.min(constraints.maxWidth, _deckMaxWidth);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: LayoutBuilder(
+            // Genişliği sınırlanan kart (tablet) boyuna da çok uzamasın: fotoğraf daha az kırpılır
+            builder: (context, deck) => swiper(
+              deckWidth,
+              constraints.maxWidth > _deckMaxWidth ? math.min(deck.maxHeight, deckWidth * 1.35) : deck.maxHeight,
+            ),
+          ),
+        ),
+        CenteredContent(maxWidth: _deckMaxWidth, child: _buildLegend()),
+      ],
+    );
+  }
+
+  Widget _buildSwiper(int displayCount, {required bool short}) {
+    return CardSwiper(
+                      controller: controller,
+                      cardsCount: _deck.length,
+                      onSwipe: _onSwipe,
+                      numberOfCardsDisplayed: displayCount,
+                      // Aşağı kaydırmanın karşılığı yok; yalnızca Zor / Orta / Kolay yönleri
+                      allowedSwipeDirection: const AllowedSwipeDirection.only(left: true, right: true, up: true),
+                      onEnd: () {
+                        HapticFeedback.mediumImpact();
+                        setState(() => _finished = true);
+                        // Bir çalışma seansı bitti: kurallar izin verirse mağaza puanı istenir
+                        if (_deck.length >= reviewMinDeckSize) ReviewService.instance.maybeAskForReview();
+                      },
+                      // Kısa (yatay) ekranda arkadaki kartlar daha az yer kaplasın
+                      backCardOffset: Offset(0, short ? 14 : 30),
+                      padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: short ? 10.0 : 16.0),
+                      cardBuilder: (context, index, percentThresholdX, percentThresholdY) {
+                        return _buildCardWidget(_deck[index], percentThresholdX, percentThresholdY);
+                      },
+                    );
+  }
+
+  /// Yatay ekranda kartın sağındaki dikey düğme sütunu
+  Widget _buildSideLegend() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildLegendItem(Icons.energy_savings_leaf_outlined, AppConstants.hardColor, "Zor\n(Sola)", CardSwiperDirection.left, compact: true),
+            _buildLegendItem(Icons.water_drop_outlined, AppConstants.mediumColor, "Orta\n(Yukarı)", CardSwiperDirection.top, compact: true),
+            _buildLegendItem(Icons.eco_rounded, AppConstants.easyColor, "Kolay\n(Sağa)", CardSwiperDirection.right, compact: true),
+            const SizedBox(height: 8),
+            _buildArchiveButton(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Bilinen soruyu arşive kaldırır: kart aşağı doğru "kaldırılır" (bu yön sürüklemeyle kapalı)
+  Widget _buildArchiveButton() {
+    return TextButton.icon(
+      onPressed: () => controller.swipe(CardSwiperDirection.bottom),
+      icon: const Icon(Icons.check_circle_outline),
+      label: const Text('Bu soruyu artık biliyorum', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.primary,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
     );
   }
@@ -409,43 +495,37 @@ class _ReviewPageState extends State<ReviewPage> {
             ],
           ),
           const SizedBox(height: 8),
-          // Bilinen soruyu arşive kaldırır: kart aşağı doğru "kaldırılır" (bu yön sürüklemeyle kapalı)
-          TextButton.icon(
-            onPressed: () => controller.swipe(CardSwiperDirection.bottom),
-            icon: const Icon(Icons.check_circle_outline),
-            label: const Text('Bu soruyu artık biliyorum', style: TextStyle(fontWeight: FontWeight.bold)),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.primary,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            ),
-          ),
+          _buildArchiveButton(),
         ],
       ),
     );
   }
 
-  // Kaydırmaya alternatif: daireye dokunmak kartı o yöne gönderir (tek el / erişilebilirlik)
-  Widget _buildLegendItem(IconData icon, Color color, String text, CardSwiperDirection direction) {
+  // Kaydırmaya alternatif: daireye dokunmak kartı o yöne gönderir (tek el / erişilebilirlik).
+  // [compact]: yatay ekrandaki yan sütun için daire solda, yazı sağında.
+  Widget _buildLegendItem(IconData icon, Color color, String text, CardSwiperDirection direction, {bool compact = false}) {
     final label = text.split('\n').first;
+    final circle = CircleAvatar(
+      radius: compact ? 22 : 28,
+      backgroundColor: color.withValues(alpha: 0.15),
+      child: Icon(icon, color: color, size: compact ? 22 : 28),
+    );
+    final caption = Text(
+      text,
+      textAlign: compact ? TextAlign.start : TextAlign.center,
+      style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.bold),
+    );
     return Semantics(
       button: true,
       label: '$label olarak işaretle',
       child: InkWell(
         onTap: () => controller.swipe(direction),
-        customBorder: const CircleBorder(),
+        customBorder: compact ? const StadiumBorder() : const CircleBorder(),
         child: Padding(
           padding: const EdgeInsets.all(4),
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: color.withValues(alpha: 0.15),
-                child: Icon(icon, color: color, size: 28),
-              ),
-              const SizedBox(height: 8),
-              Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontWeight: FontWeight.bold)),
-            ],
-          ),
+          child: compact
+              ? Row(children: [circle, const SizedBox(width: 12), Flexible(child: caption)])
+              : Column(children: [circle, const SizedBox(height: 8), caption]),
         ),
       ),
     );
@@ -635,199 +715,228 @@ class _ReviewPageState extends State<ReviewPage> {
         borderRadius: BorderRadius.circular(28),
         child: Stack(
           children: [
-            LayoutBuilder(
-              builder: (context, cardConstraints) => Column(
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Container(color: Theme.of(context).cardColor),
-            GestureDetector(
-              onTap: () => _openViewer(question),
-              child: Hero(
-                tag: 'review_image_${question.id}',
-                child: Image.file(
-                  File(question.imagePath),
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Center(
-                    child: Icon(Icons.style, size: 64, color: Theme.of(context).colorScheme.secondary),
-                  ),
-                ),
-              ),
-            ),
-            // Kategori Etiketi
-            if (question.category?.trim().isNotEmpty == true)
-              Positioned(
-                top: 24,
-                left: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 3)),
-                    ]
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.label_outline, size: 14, color: Theme.of(context).scaffoldBackgroundColor),
-                      const SizedBox(width: 4),
-                      Text(
-                        question.category!,
-                        style: TextStyle(
-                          fontSize: 12, 
-                          color: Theme.of(context).scaffoldBackgroundColor, 
-                          fontWeight: FontWeight.bold
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            // Soruyu kalemle çözmek için görüntüleyiciyi doğrudan çizim modunda açar
-            Positioned(
-              top: 16,
-              right: 16,
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.55),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Kalemle çalış',
-                  // "Cevabı düzenle" kalem ikonunu kullanıyor; çizim için ayrı simge
-                  icon: const Icon(Icons.draw_outlined, color: Colors.white),
-                  onPressed: () => _openViewer(question, draw: true),
-                ),
-              ),
-            ),
-            // Açılan cevap fotoğrafın alt kısmına biner; kartın yüksekliği değişmez
-            if (_revealed.contains(question.id) && question.hasAnswer)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 12,
-                child: _buildRevealedAnswer(question),
-              ),
-            ],
-          ),
-        ),
-        // Alt Bilgi Şeridi: kartın en fazla %60'ı, fotoğrafa yer kalsın. Çok küçük ekran + büyük
-        // yazıda alttan kırpılır; kaydırılamaz, kartın kaydırma hareketiyle çakışmasın.
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: cardConstraints.maxHeight * 0.6),
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.transparent, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            LayoutBuilder(builder: (context, cardConstraints) {
+              final photo = _buildCardPhoto(question);
+              // Yatay (geniş) kartta bilgiler sağda: altta kalsalar fotoğrafa yalnızca ince bir şerit kalıyordu
+              if (cardConstraints.maxWidth > cardConstraints.maxHeight * 1.15) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        question.subject, 
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      question.topic,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 8),
-                    // Tarih Zaman Damgası
-                    Row(
-                      children: [
-                        Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65)),
-                        const SizedBox(width: 4),
-                        // Dar kart / büyük yazı tipinde taşmasın
-                        Expanded(
-                          child: Text(
-                            DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
-                            ),
-                          ),
-                        ),
-                        _buildAnswerAction(question),
-                      ],
-                    ),
-                    // Kartta en fazla üç satır; dokununca notun tamamı açılır
-                    if (question.note?.trim().isNotEmpty == true)
-                      GestureDetector(
-                        onTap: () => _showFullNote(question.note!.trim()),
-                        child: Padding(
-                        padding: const EdgeInsets.only(top: 12.0),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.95),
-                            borderRadius: BorderRadius.circular(8).copyWith(topLeft: Radius.zero, bottomLeft: Radius.zero),
-                            border: Border(
-                              left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 4),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              )
-                            ],
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.secondary, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  question.note!,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                                    fontSize: 14,
-                                    height: 1.4,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                    Expanded(child: photo),
+                    SizedBox(
+                      width: (cardConstraints.maxWidth * 0.4).clamp(200.0, 340.0),
+                      // Sığmazsa alttan kırpılır; kaydırılamaz, kartın kaydırma hareketiyle çakışmasın
+                      child: ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9),
+                        child: SingleChildScrollView(
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(20),
+                          child: _buildCardInfo(question),
                         ),
                       ),
-                      ),
+                    ),
                   ],
-                ),
-              ),
-          ),
-        ),
-            // Soru Etiketleri bitişi
-          ],
-        ),
-            ),
+                );
+              }
+              return Column(
+                children: [
+                  Expanded(child: photo),
+                  // Alt Bilgi Şeridi: kartın en fazla %60'ı, fotoğrafa yer kalsın. Çok küçük ekran + büyük
+                  // yazıda alttan kırpılır; kaydırılamaz, kartın kaydırma hareketiyle çakışmasın.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: cardConstraints.maxHeight * 0.6),
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Colors.transparent, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9)],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(24),
+                        child: _buildCardInfo(question),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
             if (swipeHint != null) Positioned.fill(child: swipeHint),
           ],
         ),
       ),
+    );
+  }
+
+  /// Kartın fotoğraf alanı: etiket, kalem düğmesi ve açılan cevap fotoğrafın üstüne biner
+  Widget _buildCardPhoto(Question question) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Container(color: Theme.of(context).cardColor),
+        GestureDetector(
+          onTap: () => _openViewer(question),
+          child: Hero(
+            tag: 'review_image_${question.id}',
+            child: Image.file(
+              File(question.imagePath),
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Center(
+                child: Icon(Icons.style, size: 64, color: Theme.of(context).colorScheme.secondary),
+              ),
+            ),
+          ),
+        ),
+        // Kategori Etiketi
+        if (question.category?.trim().isNotEmpty == true)
+          Positioned(
+            top: 24,
+            left: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 3)),
+                ]
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.label_outline, size: 14, color: Theme.of(context).scaffoldBackgroundColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    question.category!,
+                    style: TextStyle(
+                      fontSize: 12, 
+                      color: Theme.of(context).scaffoldBackgroundColor, 
+                      fontWeight: FontWeight.bold
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        // Soruyu kalemle çözmek için görüntüleyiciyi doğrudan çizim modunda açar
+        Positioned(
+          top: 16,
+          right: 16,
+          child: Material(
+            color: Colors.black.withValues(alpha: 0.55),
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Kalemle çalış',
+              // "Cevabı düzenle" kalem ikonunu kullanıyor; çizim için ayrı simge
+              icon: const Icon(Icons.draw_outlined, color: Colors.white),
+              onPressed: () => _openViewer(question, draw: true),
+            ),
+          ),
+        ),
+        // Açılan cevap fotoğrafın alt kısmına biner; kartın yüksekliği değişmez
+        if (_revealed.contains(question.id) && question.hasAnswer)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 12,
+            child: _buildRevealedAnswer(question),
+          ),
+      ],
+    );
+  }
+
+  /// Ders, konu, tarih + cevap düğmesi ve not (dikey kartta fotoğrafın altında, yatayda yanında)
+  Widget _buildCardInfo(Question question) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            question.subject, 
+            style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          question.topic,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+        ),
+        const SizedBox(height: 8),
+        // Tarih Zaman Damgası
+        Row(
+          children: [
+            Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65)),
+            const SizedBox(width: 4),
+            // Dar kart / büyük yazı tipinde taşmasın
+            Expanded(
+              child: Text(
+                DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+            ),
+            _buildAnswerAction(question),
+          ],
+        ),
+        // Kartta en fazla üç satır; dokununca notun tamamı açılır
+        if (question.note?.trim().isNotEmpty == true)
+          GestureDetector(
+            onTap: () => _showFullNote(question.note!.trim()),
+            child: Padding(
+            padding: const EdgeInsets.only(top: 12.0),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(8).copyWith(topLeft: Radius.zero, bottomLeft: Radius.zero),
+                border: Border(
+                  left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 4),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  )
+                ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.secondary, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      question.note!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                        fontSize: 14,
+                        height: 1.4,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          ),
+      ],
     );
   }
 }

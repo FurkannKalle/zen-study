@@ -98,8 +98,9 @@ class _FullScreenImageViewerState extends State<FullScreenImageViewer> {
           ),
           Positioned(
             top: padding.top + 8,
-            left: 8,
-            right: 8,
+            // Yatay telefonda çentik / sistem çubuğu tarafındaki pay
+            left: padding.left + 8,
+            right: padding.right + 8,
             child: Row(
               children: [
                 DrawingRoundButton(icon: Icons.close, tooltip: 'Kapat', onPressed: () => Navigator.pop(context)),
@@ -109,8 +110,8 @@ class _FullScreenImageViewerState extends State<FullScreenImageViewer> {
             ),
           ),
           Positioned(
-            left: 12,
-            right: 12,
+            left: padding.left + 12,
+            right: padding.right + 12,
             bottom: padding.bottom + 12,
             child: _isDrawing
                 ? DrawingToolbar(tools: _tools, onDone: () => _setDrawing(false))

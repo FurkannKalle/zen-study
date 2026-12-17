@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/question_provider.dart';
 import '../../models/question_model.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../add_question/add_question_page.dart';
 import '../review/review_page.dart';
 import '../all_questions/all_questions_page.dart';
@@ -53,6 +54,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= kMediumWidth;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
@@ -62,35 +65,39 @@ class _HomePageState extends State<HomePage> {
             if (provider.isLoading && provider.dueQuestions.isEmpty && provider.allQuestions.isEmpty) {
               return Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary));
             }
+            // Tablette kartlar ortada, okunaklı genişlikte (kartların kendi 16'lık kenar boşluğu dahil)
+            return LayoutBuilder(builder: (context, constraints) {
+            final inset = centeredInsets(context, constraints.maxWidth, min: 0, maxWidth: kContentMaxWidth + 32);
+            Widget centered(Widget sliver) => SliverPadding(padding: inset, sliver: sliver);
             return CustomScrollView(
               slivers: [
-                _buildAppBar(context, provider.dueQuestions.length),
+                _buildAppBar(context, inset),
 
                 // Sınav geri sayımı ve günün notu
-                SliverToBoxAdapter(
+                centered(SliverToBoxAdapter(
                   child: _buildExamMotivationCard(context, provider.selectedExam, provider.examDate),
-                ),
+                )),
 
                 // Günlük Motivasyon ve Seri Paneli
-                SliverToBoxAdapter(
+                centered(SliverToBoxAdapter(
                   child: _buildMotivationCard(context),
-                ),
+                )),
 
                 // Kendi Denemeni Yarat Kartı (AllQuestionsPage - Seçim Modu Yönlendiricisi)
-                SliverToBoxAdapter(
+                centered(SliverToBoxAdapter(
                   child: _buildPdfRoutingCard(context),
-                ),
+                )),
 
                 if (provider.dueQuestions.isEmpty)
-                  provider.loadFailed && provider.allQuestions.isEmpty
+                  centered(provider.loadFailed && provider.allQuestions.isEmpty
                       ? _buildLoadErrorState(context, provider)
-                      : _buildEmptyState(context, hasAnyQuestion: provider.allQuestions.isNotEmpty)
+                      : _buildEmptyState(context, hasAnyQuestion: provider.allQuestions.isNotEmpty))
                 else
-                  _buildDashboardMetrics(context, provider.dueQuestions.length),
+                  centered(_buildDashboardMetrics(context, provider.dueQuestions.length)),
                 
                 if (provider.dueQuestions.isNotEmpty)
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: inset.add(const EdgeInsets.symmetric(horizontal: 16)),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -105,34 +112,49 @@ class _HomePageState extends State<HomePage> {
                 const SliverToBoxAdapter(child: SizedBox(height: 80)),
               ],
             );
+            });
           },
         ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Soru ekle', // ekran okuyucu için ad (önceden adsızdı)
-        elevation: 4,
-        backgroundColor: Theme.of(context).colorScheme.primary, // Tema rengi
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddQuestionPage()),
-          );
-        },
-        child: Icon(
-          Icons.add,
-          color: Theme.of(context).colorScheme.onPrimary,
-          size: 32,
-        ),
-      ),
+      // Telefonda ortada yuvarlak düğme; geniş ekranda ortadaki kartların üstüne binmesin diye
+      // sağ altta, yazılı
+      floatingActionButtonLocation: wide ? FloatingActionButtonLocation.endFloat : FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: wide
+          ? FloatingActionButton.extended(
+              elevation: 4,
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              onPressed: _openAddQuestion,
+              icon: const Icon(Icons.add),
+              label: const Text('Soru ekle', style: TextStyle(fontWeight: FontWeight.bold)),
+            )
+          : FloatingActionButton(
+              tooltip: 'Soru ekle', // ekran okuyucu için ad (önceden adsızdı)
+              elevation: 4,
+              backgroundColor: colorScheme.primary, // Tema rengi
+              onPressed: _openAddQuestion,
+              child: Icon(
+                Icons.add,
+                color: colorScheme.onPrimary,
+                size: 32,
+              ),
+            ),
+    );
+  }
+
+  void _openAddQuestion() {
+    HapticFeedback.lightImpact();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AddQuestionPage()),
     );
   }
 
 
-  Widget _buildAppBar(BuildContext context, int count) {
+  Widget _buildAppBar(BuildContext context, EdgeInsets inset) {
     return SliverAppBar(
-      expandedHeight: 150.0,
+      // Yatay telefonda kısa ekranın yarısını başlık kaplamasın
+      expandedHeight: isShortHeight(MediaQuery.sizeOf(context)) ? 104.0 : 150.0,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       floating: true,
       pinned: true,
@@ -167,10 +189,11 @@ class _HomePageState extends State<HomePage> {
             );
           },
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8 + inset.right),
       ],
       flexibleSpace: FlexibleSpaceBar(
-        titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
+        // Başlık ve düğmeler ortadaki kartlarla aynı hizada
+        titlePadding: EdgeInsets.only(left: 20 + inset.left, bottom: 16),
         title: Text(
           'Kütüphanem',
           style: TextStyle(

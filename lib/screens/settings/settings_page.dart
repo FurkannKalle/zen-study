@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/responsive.dart';
 import '../../widgets/exam_date_picker.dart';
 import '../../services/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -508,8 +509,9 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       // Başlık dahil bütün sayfa tek liste: başlık sabitken küçük ekranda kartlara yer kalmıyordu
       body: SafeArea(
-        child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        // Tablette ayarlar ortada, okunaklı genişlikte (kaydırma bütün ekranda çalışır)
+        child: LayoutBuilder(builder: (context, constraints) => ListView(
+                padding: centeredInsets(context, constraints.maxWidth, bottom: 24),
                 children: [
                   const SizedBox(height: 40),
                   // App Logo veya Zen Icon
@@ -721,7 +723,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   // --- Gizlilik: hata raporları, gizlilik politikası, lisanslar ---
                   _buildPrivacyCard(theme),
                 ],
-        ),
+        )),
       ),
     );
   }

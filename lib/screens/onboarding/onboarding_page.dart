@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/responsive.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'exam_selection_page.dart';
 
@@ -65,6 +66,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
     // Tüm renkler temadan: koyu modda da okunur kontrast (önceden sabit koyu yeşil koyu zeminde kayboluyordu)
     final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
+    // Yatay telefonda simge ve boşluklar küçülür: başlık ve açıklama kaydırmadan görünsün
+    final short = isShortHeight(MediaQuery.sizeOf(context));
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -85,23 +88,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   return Center(
                     child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 40.0),
+                    // Tablette açıklama satırları ekran boyu uzamasın
+                    child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // İkon Bölümü
                         Container(
-                          padding: const EdgeInsets.all(32),
+                          padding: EdgeInsets.all(short ? 16 : 32),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             _onboardingData[index]['icon'],
-                            size: 100,
+                            size: short ? 56 : 100,
                             color: colorScheme.primary,
                           ),
                         ),
-                        const SizedBox(height: 48),
+                        SizedBox(height: short ? 16 : 48),
                         
                         // Başlık Bölümü
                         Text(
@@ -113,7 +119,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        SizedBox(height: short ? 12 : 24),
                         
                         // Açıklama Bölümü
                         Text(
@@ -129,14 +135,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       ],
                     ),
                     ),
+                    ),
                   );
                 },
               ),
             ),
             
             // Alt Navigasyon (SmoothPageIndicator ve Butonlar)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+            CenteredContent(
+              child: Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, short ? 12 : 32),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -204,6 +212,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           ),
                         ),
                 ],
+              ),
               ),
             ),
           ],

@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_card_swiper/flutter_card_swiper.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:soru_takip_uygulamasi/core/responsive.dart';
+import 'package:soru_takip_uygulamasi/models/question_model.dart';
+import 'package:soru_takip_uygulamasi/providers/question_provider.dart';
+import 'package:soru_takip_uygulamasi/providers/streak_provider.dart';
+import 'package:soru_takip_uygulamasi/providers/theme_provider.dart';
+import 'package:soru_takip_uygulamasi/screens/add_question/add_question_page.dart';
+import 'package:soru_takip_uygulamasi/screens/all_questions/all_questions_page.dart';
+import 'package:soru_takip_uygulamasi/screens/exam/exam_builder_page.dart';
+import 'package:soru_takip_uygulamasi/screens/home/focus_page.dart';
+import 'package:soru_takip_uygulamasi/screens/home/home_page.dart';
+import 'package:soru_takip_uygulamasi/screens/main_layout.dart';
+import 'package:soru_takip_uygulamasi/screens/onboarding/exam_selection_page.dart';
+import 'package:soru_takip_uygulamasi/screens/onboarding/onboarding_page.dart';
+import 'package:soru_takip_uygulamasi/screens/review/review_page.dart';
+import 'package:soru_takip_uygulamasi/screens/splash/zen_intro_page.dart';
+
+// Tablet (dikey/yatay), 7" tablet ve yatay telefon boyutları
+const phoneLandscape = Size(844, 390);
+const tablet7 = Size(600, 960);
+const tablet7Landscape = Size(960, 600);
+const tablet10 = Size(800, 1280);
+const tablet10Landscape = Size(1280, 800);
+const largeSizes = [phoneLandscape, tablet7, tablet7Landscape, tablet10, tablet10Landscape];
+
+const subjects = ['Matematik', 'Fizik', 'Kimya', 'Biyoloji'];
+const topics = ['Türev', 'Newton yasaları', 'Mol kavramı', 'Hücre bölünmesi'];
+
+List<Question> sampleQuestions() => [
+      for (var i = 0; i < 8; i++)
+        Question(
+          id: i + 1,
+          imagePath: '/yok/soru_$i.jpg',
+          subject: subjects[i % 4],
+          topic: topics[i % 4],
+          exam: 'YKS',
+          nextReviewDate: DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
+          createdAt: DateTime(2026, 10, 1 + i),
+          note: i == 0 ? 'İşaret tablosunu kurmadan önce tanım kümesini yaz, sonra kritik noktaları bul.' : null,
+          category: i.isEven ? 'Deneme 3' : null,
+          correctAnswer: i.isEven ? 'C' : null,
+        ),
+    ];
+
+String sizeName(Size size) => '${size.width.toInt()}x${size.height.toInt()}';
+
+void main() {
+  setUpAll(() async {
+    // Gerçek cihaz genişlikleri için uygulamanın yazı tipi (testin varsayılan yazı tipi her harfi kare çizer)
+    final quicksand = FontLoader('Quicksand');
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      quicksand.addFont(rootBundle.load('assets/fonts/Quicksand-$weight.ttf'));
+    }
+    await quicksand.load();
+  });
+
+  setUp(() {
+    // Ses, ekran kilidi, ana ekran widget'ı ve sürüm eklentileri testte yok; çağrılarını sessizce yanıtla
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    for (final channel in const [
+      'xyz.luan/audioplayers',
+      'xyz.luan/audioplayers.global',
+      'dev.fluttercommunity.plus/wakelock_plus',
+      'home_widget',
+    ]) {
+      messenger.setMockMethodCallHandler(MethodChannel(channel), (call) async => null);
+    }
+    messenger.setMockStreamHandler(
+      const EventChannel('home_widget/updates'),
+      MockStreamHandler.inline(onListen: (arguments, events) {}),
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/package_info'),
+      (call) async => {'appName': 'Zen', 'packageName': 'x', 'version': '1.0.0', 'buildNumber': '1'},
+    );
+  });
+
+  Future<QuestionProvider> pumpApp(WidgetTester tester, Size size, Widget home) async {
+    SharedPreferences.setMockInitialValues({'selectedExam': 'YKS'});
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final questions = sampleQuestions();
+    final provider = QuestionProvider()..setQuestionsForTest(all: questions, due: questions, loaded: true);
+    final theme = ThemeProvider();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: provider),
+        ChangeNotifierProvider(create: (_) => StreakProvider()),
+        ChangeNotifierProvider.value(value: theme),
+      ],
+      child: MaterialApp(theme: theme.lightTheme, home: home),
+    ));
+    await tester.pump();
+    return provider;
+  }
+
+  group('geniş ve yatay ekranlarda taşma yok', () {
+    final screens = <String, Widget Function()>{
+      'Kütüphanem': () => const MainLayout(),
+      'Odak': () => const MainLayout(initialIndex: 1),
+      'Ormanım': () => const MainLayout(initialIndex: 2),
+      'Ayarlar': () => const MainLayout(initialIndex: 3),
+      'Tüm Sorularım': () => const AllQuestionsPage(),
+      'Tekrar': () => ReviewPage(questions: sampleQuestions()),
+      'Yeni Soru': () => const AddQuestionPage(),
+      'Deneme Oluştur': () => const ExamBuilderPage(),
+      'Sınav seçimi': () => const ExamSelectionPage(),
+      'Tanıtım': () => const OnboardingPage(),
+    };
+    for (final size in largeSizes) {
+      for (final entry in screens.entries) {
+        testWidgets('${entry.key} ${sizeName(size)}', (tester) async {
+          await pumpApp(tester, size, entry.value());
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  group('gezinme çubuğu', () {
+    testWidgets('dikey telefonda ve dikey tablette altta', (tester) async {
+      for (final size in const [Size(390, 844), tablet10]) {
+        await pumpApp(tester, size, const MainLayout());
+        expect(find.byType(NavigationBar), findsOneWidget, reason: sizeName(size));
+        expect(find.byType(NavigationRail), findsNothing, reason: sizeName(size));
+      }
+    });
+
+    testWidgets('yatay telefonda ve yatay tablette solda', (tester) async {
+      for (final size in const [phoneLandscape, tablet10Landscape]) {
+        await pumpApp(tester, size, const MainLayout());
+        expect(find.byType(NavigationRail), findsOneWidget, reason: sizeName(size));
+        expect(find.byType(NavigationBar), findsNothing, reason: sizeName(size));
+      }
+    });
+
+    testWidgets('ekran dönünce seçili sekme ve sayfaların durumu korunur', (tester) async {
+      await pumpApp(tester, const Size(390, 844), const MainLayout());
+      await tester.tap(find.text('Odak'));
+      await tester.pump();
+      // Görünmeyen sekmeler de kurulu (IndexedStack); bulucu onları da görsün
+      final focusPage = find.byType(FocusPage, skipOffstage: false);
+      final homePage = find.byType(HomePage, skipOffstage: false);
+      final focusState = tester.state(focusPage);
+      final homeState = tester.state(homePage);
+
+      tester.view.physicalSize = phoneLandscape;
+      await tester.pump();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 1);
+      expect(identical(tester.state(focusPage), focusState), isTrue);
+      expect(identical(tester.state(homePage), homeState), isTrue);
+    });
+  });
+
+  testWidgets('tablette "+" düğmesi sağ altta ve yazılı', (tester) async {
+    await pumpApp(tester, tablet10, const HomePage());
+    expect(find.widgetWithText(FloatingActionButton, 'Soru ekle'), findsOneWidget);
+    await pumpApp(tester, const Size(390, 844), const HomePage());
+    expect(find.widgetWithText(FloatingActionButton, 'Soru ekle'), findsNothing);
+    expect(find.byTooltip('Soru ekle'), findsOneWidget);
+  });
+
+  group('Tüm Sorularım ızgarası', () {
+    // Sırayla eklenen sorular: aynı satırdaysa üst kenarları aynı hizada
+    bool sameRow(WidgetTester tester, String a, String b) =>
+        tester.getTopLeft(find.text(a).first).dy == tester.getTopLeft(find.text(b).first).dy;
+
+    testWidgets('telefonda 2 sütun', (tester) async {
+      await pumpApp(tester, const Size(390, 844), const AllQuestionsPage());
+      expect(sameRow(tester, 'Türev', 'Newton yasaları'), isTrue);
+      expect(sameRow(tester, 'Newton yasaları', 'Mol kavramı'), isFalse);
+    });
+
+    testWidgets('10" tablette en az 3 sütun', (tester) async {
+      await pumpApp(tester, tablet10, const AllQuestionsPage());
+      expect(sameRow(tester, 'Türev', 'Mol kavramı'), isTrue);
+    });
+
+    testWidgets('yatay telefonda filtreler ızgarayla birlikte kayar', (tester) async {
+      await pumpApp(tester, phoneLandscape, const AllQuestionsPage());
+      // Aktif / Arşiv geçişi sabit kalsaydı kaydırınca yerinde dururdu
+      final toggle = find.textContaining('Aktif', skipOffstage: false);
+      final top = tester.getTopLeft(toggle).dy;
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -150));
+      await tester.pump();
+      expect(tester.getTopLeft(toggle).dy, lessThan(top - 100));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('tekrar ekranı', () {
+    testWidgets('dikey tablette kart en fazla 600 genişlikte, düğmeler altta', (tester) async {
+      await pumpApp(tester, tablet10, ReviewPage(questions: sampleQuestions()));
+      expect(tester.getSize(find.byType(CardSwiper)).width, lessThanOrEqualTo(600));
+      final card = tester.getRect(find.byType(CardSwiper));
+      expect(tester.getTopLeft(find.text('Zor\n(Sola)')).dy, greaterThan(card.bottom - 1));
+    });
+
+    for (final size in const [phoneLandscape, tablet10Landscape]) {
+      testWidgets('yatayda (${sizeName(size)}) düğmeler kartın sağında, bilgiler fotoğrafın yanında', (tester) async {
+        await pumpApp(tester, size, ReviewPage(questions: sampleQuestions()));
+        final card = tester.getRect(find.byType(CardSwiper));
+        expect(tester.getTopLeft(find.text('Zor\n(Sola)')).dx, greaterThan(card.right - 1));
+        // Konu başlığı kartın sağ yarısında: bilgiler fotoğrafın altında değil yanında
+        expect(tester.getTopLeft(find.text('Türev').first).dx, greaterThan(card.center.dx));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  // Yatay ekranda halka solda, kontroller sağda: başlat düğmesi kaydırmadan görünür
+  for (final size in const [phoneLandscape, tablet10Landscape]) {
+    testWidgets('odak ekranında başlat düğmesi ${sizeName(size)} ekranda görünür', (tester) async {
+      await pumpApp(tester, size, const FocusPage());
+      final button = tester.getRect(find.text('Odaklanmaya başla'));
+      expect(button.bottom, lessThanOrEqualTo(size.height));
+      expect(button.left, greaterThan(tester.getRect(find.text('25:00')).right));
+    });
+  }
+
+  testWidgets('günlük karşılama yatay telefonda taşmaz, "Başla" görünür', (tester) async {
+    final today = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      'selectedExam': 'YKS',
+      'currentStreak': 4,
+      'lastLoginDate': DateTime(today.year, today.month, today.day).toIso8601String(),
+    });
+    tester.view.physicalSize = phoneLandscape;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => QuestionProvider()..loadUserExam(),
+      child: const MaterialApp(home: ZenIntroPage(next: SizedBox(), showDailyWelcome: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Başla'), findsOneWidget);
+    expect(tester.getRect(find.text('Başla')).bottom, lessThanOrEqualTo(phoneLandscape.height));
+  });
+
+  test('isWideLandscape: yatay ve en az 600 genişlik', () {
+    expect(isWideLandscape(const Size(390, 844)), isFalse);
+    expect(isWideLandscape(tablet10), isFalse);
+    expect(isWideLandscape(phoneLandscape), isTrue);
+    expect(isWideLandscape(tablet10Landscape), isTrue);
+    expect(isWideLandscape(const Size(560, 320)), isFalse); // dar pencere (bölünmüş ekran)
+  });
+}

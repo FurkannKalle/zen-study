@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../providers/question_provider.dart';
 import '../../models/question_model.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../exam/exam_builder_page.dart';
 import '../add_question/add_question_page.dart';
@@ -158,12 +159,13 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
             final archivedTotal = libraryView(provider.allQuestions, archived: true).length;
             final activeTotal = provider.allQuestions.length - archivedTotal;
 
-            return Column(
-              children: [
-                // Aktif (çalışılan) / Arşiv (öğrenilen) geçişi
+            final header = <Widget>[
+                // Aktif (çalışılan) / Arşiv (öğrenilen) geçişi; tablette ekran boyu uzamasın
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: SizedBox(
+                  child: CenteredContent(
+                    maxWidth: 560,
+                    child: SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<bool>(
                       segments: [
@@ -177,6 +179,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         setState(() => _showArchived = selection.first);
                       },
                     ),
+                  ),
                   ),
                 ),
                 // Yatay Kaydırılabilir ChoiceChip (Ders Filtresi)
@@ -250,24 +253,52 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                       },
                     ),
                   ),
+            ];
+            // Alttaki "Tekrar et" / "Deneme oluştur" düğmesi son satırın üstüne binmesin
+            const gridPadding = EdgeInsets.only(left: 16, right: 16, bottom: 96);
+            // Sütun sayısı genişliğe göre: telefonda 2, tablette 3–6 (kart boyu her ekranda benzer kalır)
+            const gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 240,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 0.75, // Dikdörtgen Pinterest görünümü
+            );
+            final emptyView = _buildEmptyView(activeTotal: activeTotal, archivedTotal: archivedTotal);
+
+            // Yatay telefonda filtreler ızgarayla birlikte kayar: sabit kalsalar ızgaraya yer kalmıyordu
+            if (isShortHeight(MediaQuery.sizeOf(context))) {
+              return CustomScrollView(
+                slivers: [
+                  for (final widget in header) SliverToBoxAdapter(child: widget),
+                  if (questions.isEmpty)
+                    SliverToBoxAdapter(child: emptyView)
+                  else
+                    SliverPadding(
+                      padding: gridPadding,
+                      sliver: SliverGrid(
+                        gridDelegate: gridDelegate,
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _buildQuestionCard(context, questions[index]),
+                          childCount: questions.length,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                ...header,
                 // GridView Alanı (görünüm boşsa nedenine göre mesaj)
                 Expanded(
                   child: questions.isEmpty
-                      ? _buildEmptyView(activeTotal: activeTotal, archivedTotal: archivedTotal)
+                      ? emptyView
                       : GridView.builder(
-                    // Alttaki "Tekrar et" / "Deneme oluştur" düğmesi son satırın üstüne binmesin
-                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 96),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                      childAspectRatio: 0.75, // Dikdörtgen Pinterest görünümü
-                    ),
-                    itemCount: questions.length,
-                    itemBuilder: (context, index) {
-                      return _buildQuestionCard(context, questions[index]);
-                    },
-                  ),
+                          padding: gridPadding,
+                          gridDelegate: gridDelegate,
+                          itemCount: questions.length,
+                          itemBuilder: (context, index) => _buildQuestionCard(context, questions[index]),
+                        ),
                 ),
               ],
             );

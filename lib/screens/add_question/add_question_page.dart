@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'image_edit_page.dart';
 import '../../providers/question_provider.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../../services/compress_service.dart';
 import '../../services/image_input_service.dart';
 import '../../services/notification_service.dart';
@@ -23,6 +24,9 @@ class AddQuestionPage extends StatefulWidget {
 }
 
 class _AddQuestionPageState extends State<AddQuestionPage> {
+  // Tablette formun en büyük genişliği (fotoğraf alanı ve alanlar boydan boya uzamasın)
+  static const double _formMaxWidth = 640;
+
   File? _selectedImage;
   // Soru fotoğrafının kırpılmamış tam hali: "Soru fotoğrafında çözüm de var" bunu çözüm yapar
   File? _originalPhoto;
@@ -236,9 +240,18 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
   Widget _buildPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Yeni Soru')),
-      body: SingleChildScrollView(
-        // Android 15+ uygulamayı ekranın altına kadar çizer: "Kaydet" gezinme çubuğunun altında kalmasın
-        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + MediaQuery.paddingOf(context).bottom),
+      body: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+        // Android 15+ uygulamayı ekranın altına kadar çizer: "Kaydet" gezinme çubuğunun altında kalmasın.
+        // Tablette form ortada, okunaklı genişlikte durur.
+        padding: centeredInsets(
+          context,
+          constraints.maxWidth,
+          min: 24,
+          maxWidth: _formMaxWidth,
+          top: 24,
+          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -543,6 +556,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

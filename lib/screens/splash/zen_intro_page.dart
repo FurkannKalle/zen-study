@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../../providers/question_provider.dart';
 
 /// Günlük karşılamanın en son gösterildiği gün (yyyy-MM-dd)
@@ -172,121 +173,167 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     final quote = quotes[dayOfYear % quotes.length];
     final dueCount = provider.dueQuestions.length;
 
+    final greeting = Text(
+      greetingFor(now),
+      style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: onSurface),
+    );
+    // Sınava kalan gün halkası (tarihi olmayan sınavlarda yaprak)
+    final ring = SizedBox(
+      width: 180,
+      height: 180,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (daysLeft != null)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: (1 - daysLeft / 365).clamp(0.02, 1.0)),
+              duration: const Duration(milliseconds: 1000),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: value,
+                  strokeWidth: 8,
+                  strokeCap: StrokeCap.round,
+                  color: colorScheme.primary,
+                  backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
+                ),
+              ),
+            ),
+          if (daysLeft != null)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$daysLeft',
+                  style: TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.bold,
+                    color: onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  'gün kaldı',
+                  style: TextStyle(fontSize: 14, color: onSurface.withValues(alpha: 0.75)),
+                ),
+              ],
+            )
+          else
+            Icon(Icons.spa, size: 96, color: colorScheme.primary),
+        ],
+      ),
+    );
+    final ringWithLabel = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ring,
+        if (daysLeft != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            examCountdownLabel(exam),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: onSurface.withValues(alpha: 0.8)),
+          ),
+        ],
+      ],
+    );
+    final pills = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        if (_streak > 0)
+          _pill(context, Icons.local_fire_department, Colors.amber, 'Serin $_streak gün'),
+        if (!provider.isLoading)
+          _pill(
+            context,
+            Icons.style_outlined,
+            colorScheme.primary,
+            dueCount > 0 ? 'Bugün $dueCount tekrar var' : 'Bugün tekrar yok',
+          ),
+      ],
+    );
+    final quoteText = Text(
+      quote,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 15,
+        fontStyle: FontStyle.italic,
+        height: 1.5,
+        color: onSurface.withValues(alpha: 0.75),
+      ),
+    );
+    final startButton = ElevatedButton(
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        _goNext();
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      ),
+      child: const Text('Başla', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+    );
+
     return Scaffold(
       key: const ValueKey('welcome'),
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    greetingFor(now),
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: onSurface),
-                  ),
-                  const SizedBox(height: 32),
-                  // Sınava kalan gün halkası (tarihi olmayan sınavlarda yaprak)
-                  SizedBox(
-                    width: 180,
-                    height: 180,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        if (daysLeft != null)
-                          TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: (1 - daysLeft / 365).clamp(0.02, 1.0)),
-                            duration: const Duration(milliseconds: 1000),
-                            curve: Curves.easeOutCubic,
-                            builder: (context, value, _) => SizedBox.expand(
-                              child: CircularProgressIndicator(
-                                value: value,
-                                strokeWidth: 8,
-                                strokeCap: StrokeCap.round,
-                                color: colorScheme.primary,
-                                backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
-                              ),
-                            ),
-                          ),
-                        if (daysLeft != null)
-                          Column(
+          builder: (context, constraints) {
+            final area = constraints.biggest;
+            // Yatay telefonda halka solda, yazılar ve düğme sağda: alt alta "Başla" ekranın dışında kalıyordu
+            final Widget content = isWideLandscape(area) && isShortHeight(area)
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ringWithLabel,
+                      const SizedBox(width: 48),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                '$daysLeft',
-                                style: TextStyle(
-                                  fontSize: 44,
-                                  fontWeight: FontWeight.bold,
-                                  color: onSurface,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              Text(
-                                'gün kaldı',
-                                style: TextStyle(fontSize: 14, color: onSurface.withValues(alpha: 0.75)),
-                              ),
+                              greeting,
+                              const SizedBox(height: 20),
+                              pills,
+                              const SizedBox(height: 20),
+                              quoteText,
+                              const SizedBox(height: 24),
+                              startButton,
                             ],
-                          )
-                        else
-                          Icon(Icons.spa, size: 96, color: colorScheme.primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                // Tablette günün notu ekran boyu tek satıra yayılmasın
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        greeting,
+                        const SizedBox(height: 32),
+                        ringWithLabel,
+                        const SizedBox(height: 28),
+                        pills,
+                        const SizedBox(height: 32),
+                        quoteText,
+                        const SizedBox(height: 40),
+                        startButton,
                       ],
                     ),
-                  ),
-                  if (daysLeft != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      examCountdownLabel(exam),
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: onSurface.withValues(alpha: 0.8)),
-                    ),
-                  ],
-                  const SizedBox(height: 28),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      if (_streak > 0)
-                        _pill(context, Icons.local_fire_department, Colors.amber, 'Serin $_streak gün'),
-                      if (!provider.isLoading)
-                        _pill(
-                          context,
-                          Icons.style_outlined,
-                          colorScheme.primary,
-                          dueCount > 0 ? 'Bugün $dueCount tekrar var' : 'Bugün tekrar yok',
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    quote,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontStyle: FontStyle.italic,
-                      height: 1.5,
-                      color: onSurface.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                  ElevatedButton(
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _goNext();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.primary,
-                      foregroundColor: colorScheme.onPrimary,
-                      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                    ),
-                    child: const Text('Başla', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
-                ],
+                  );
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+                child: Center(child: content),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

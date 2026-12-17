@@ -129,8 +129,9 @@ class _ImageEditPageState extends State<ImageEditPage> {
             ),
             Positioned(
               top: padding.top + 8,
-              left: 8,
-              right: 8,
+              // Yatay telefonda çentik / sistem çubuğu tarafındaki pay
+              left: padding.left + 8,
+              right: padding.right + 8,
               child: Row(
                 children: [
                   DrawingRoundButton(icon: Icons.close, tooltip: 'Vazgeç', onPressed: () => Navigator.maybePop(context)),
@@ -140,8 +141,8 @@ class _ImageEditPageState extends State<ImageEditPage> {
               ),
             ),
             Positioned(
-              left: 12,
-              right: 12,
+              left: padding.left + 12,
+              right: padding.right + 12,
               bottom: padding.bottom + 12,
               child: DrawingToolbar(tools: _tools, doneLabel: 'Kaydet', onDone: _save),
             ),

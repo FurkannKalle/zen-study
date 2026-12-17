@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../../providers/question_provider.dart';
 import '../../widgets/exam_date_picker.dart';
 import '../main_layout.dart';
@@ -15,14 +16,21 @@ class ExamSelectionPage extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
+        // Başlık ve seçenekler birlikte kayar (yatay telefonda sabit başlık seçeneklere yer bırakmıyordu);
+        // tablette ortada, okunaklı genişlikte
+        child: LayoutBuilder(builder: (context, constraints) {
+          final short = isShortHeight(constraints.biggest);
+          final inset = centeredInsets(context, constraints.maxWidth, min: 24, maxWidth: 640);
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: inset.copyWith(top: short ? 16 : 72),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 48),
-              Icon(Icons.school_outlined, size: 64, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 24),
+              Icon(Icons.school_outlined, size: short ? 40 : 64, color: Theme.of(context).colorScheme.primary),
+              SizedBox(height: short ? 12 : 24),
               Text(
                 "Hangi sınava\nhazırlanıyorsun?",
                 textAlign: TextAlign.center,
@@ -42,11 +50,17 @@ class ExamSelectionPage extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              const SizedBox(height: 48),
-              Expanded(
-                child: GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
+              SizedBox(height: short ? 24 : 48),
+            ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: inset.copyWith(bottom: 24),
+                // Sütun sayısı genişliğe göre: telefonda 2, daha genişte 3
+                sliver: SliverGrid.builder(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220,
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
                     childAspectRatio: 2.0,
@@ -114,8 +128,8 @@ class ExamSelectionPage extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
+          );
+        }),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:confetti/confetti.dart';
 import 'package:provider/provider.dart';
+import '../../core/responsive.dart';
 import '../../models/question_model.dart';
 import '../../services/stats_service.dart';
 import '../../providers/question_provider.dart';
@@ -122,10 +123,13 @@ class _StatsPageState extends State<StatsPage> {
             labelColor: Theme.of(context).colorScheme.primary,
             unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
             indicatorColor: Theme.of(context).colorScheme.primary,
-            tabs: const [
-              Tab(icon: Icon(Icons.spa), text: 'Odak'),
-              Tab(icon: Icon(Icons.library_books), text: 'Soru Dağılımı'),
-            ],
+            // Yatay telefonda simgesiz: sekmeler kısa ekranın üçte birini kaplamasın
+            tabs: isShortHeight(MediaQuery.sizeOf(context))
+                ? const [Tab(text: 'Odak'), Tab(text: 'Soru Dağılımı')]
+                : const [
+                    Tab(icon: Icon(Icons.spa), text: 'Odak'),
+                    Tab(icon: Icon(Icons.library_books), text: 'Soru Dağılımı'),
+                  ],
           ),
         ),
         body: TabBarView(
@@ -151,8 +155,9 @@ class _StatsPageState extends State<StatsPage> {
                _checkGoalAndPlayConfetti(progress);
             });
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            // Tablette kartlar ortada, okunaklı genişlikte
+            return CenteredScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -868,8 +873,8 @@ class _StatsPageState extends State<StatsPage> {
           listenable: StatsService.instance,
           builder: (context, child) {
             final stats = StatsService.instance;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            return CenteredScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

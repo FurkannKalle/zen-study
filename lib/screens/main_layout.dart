@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
+import '../core/responsive.dart';
 import '../services/notification_service.dart';
 import 'home/home_page.dart';
 import 'home/focus_page.dart';
@@ -62,6 +63,18 @@ class _MainLayoutState extends State<MainLayout> {
     SettingsPage(),
   ];
 
+  // Alt çubuk ve yan çubuk aynı sekmeleri gösterir
+  static const List<({IconData icon, IconData selectedIcon, String label})> _tabs = [
+    (icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book, label: 'Kütüphane'),
+    (icon: Icons.spa_outlined, selectedIcon: Icons.spa, label: 'Odak'),
+    (icon: Icons.forest_outlined, selectedIcon: Icons.forest, label: 'Ormanım'),
+    (icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: 'Ayarlar'),
+  ];
+
+  void _selectTab(int index) => setState(() => _selectedIndex = index);
+
+  final GlobalKey _pagesKey = GlobalKey();
+
   Future<void> _showExitDialog(BuildContext context) async {
     await showDialog(
       context: context,
@@ -112,43 +125,52 @@ class _MainLayoutState extends State<MainLayout> {
         }
         await _showExitDialog(context);
       },
-      child: Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (int index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: 'Kütüphane',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.spa_outlined),
-            selectedIcon: Icon(Icons.spa),
-            label: 'Odak',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.forest_outlined),
-            selectedIcon: Icon(Icons.forest),
-            label: 'Ormanım',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Ayarlar',
-          ),
-        ],
-      ),
-    ));
+      child: Builder(builder: (context) {
+        final colorScheme = Theme.of(context).colorScheme;
+        // Anahtar: ekran dönüp çubuk alttan yana geçince sekmeler yeniden kurulmasın (durumları korunur)
+        final pages = IndexedStack(key: _pagesKey, index: _selectedIndex, children: _pages);
+        // Yatay telefon ve tablette sekmeler solda: alt çubuk zaten kısa olan yüksekliği yemesin
+        final useRail = isWideLandscape(MediaQuery.sizeOf(context));
+        return Scaffold(
+          body: useRail
+              ? Row(
+                  children: [
+                    NavigationRail(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: _selectTab,
+                      labelType: NavigationRailLabelType.all,
+                      groupAlignment: 0, // dikeyde ortada: yatay telefonda başparmağa yakın
+                      backgroundColor: colorScheme.surface,
+                      indicatorColor: colorScheme.primary.withValues(alpha: 0.2),
+                      destinations: [
+                        for (final tab in _tabs)
+                          NavigationRailDestination(
+                            icon: Icon(tab.icon),
+                            selectedIcon: Icon(tab.selectedIcon),
+                            label: Text(tab.label),
+                          ),
+                      ],
+                    ),
+                    VerticalDivider(width: 1, thickness: 1, color: colorScheme.onSurface.withValues(alpha: 0.08)),
+                    // Çentik / sistem çubuğu payını soldaki çubuk karşıladı; sayfalar bir daha eklemesin
+                    Expanded(child: MediaQuery.removePadding(context: context, removeLeft: true, child: pages)),
+                  ],
+                )
+              : pages,
+          bottomNavigationBar: useRail
+              ? null
+              : NavigationBar(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _selectTab,
+                  backgroundColor: colorScheme.surface,
+                  indicatorColor: colorScheme.primary.withValues(alpha: 0.2),
+                  destinations: [
+                    for (final tab in _tabs)
+                      NavigationDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selectedIcon), label: tab.label),
+                  ],
+                ),
+        );
+      }),
+    );
   }
 }

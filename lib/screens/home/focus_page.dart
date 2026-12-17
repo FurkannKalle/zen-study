@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants.dart';
+import '../../core/responsive.dart';
 import '../../providers/question_provider.dart';
 import '../../services/focus_service.dart';
 import '../../services/notification_service.dart';
@@ -178,6 +179,40 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     );
   }
 
+  /// Dikeyde tek sütun; yatay ekranda halka ve süre solda, ayarlar ve düğme sağda (yatay telefonda
+  /// tek sütunda başlat düğmesi ekranın altında kalıyordu). Sığarsa ortada durur, sığmazsa kayar.
+  /// Tablette kontroller ekran boyu uzamasın diye sınırlı genişlikte.
+  Widget _buildResponsiveBody({Widget? breathing, required List<Widget> timerPart, required List<Widget> controls}) {
+    Widget column(List<Widget> children, BoxConstraints area) => SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: area.maxHeight - 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: children),
+              ),
+            ),
+          ),
+        );
+    // Yan gezinme çubuğu varken alt çubuk yok: sistem çubuğu ve çentik payı burada bırakılır
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(builder: (context, constraints) {
+        if (breathing != null) return column([breathing], constraints);
+        if (isWideLandscape(constraints.biggest)) {
+          return Row(
+            children: [
+              Expanded(child: LayoutBuilder(builder: (context, area) => column(timerPart, area))),
+              Expanded(child: LayoutBuilder(builder: (context, area) => column(controls, area))),
+            ],
+          );
+        }
+        return column([...timerPart, ...controls], constraints);
+      }),
+    );
+  }
+
   Widget _buildSoundChipsRow(BuildContext context, FocusService focusService) {
     // Ortam sesleri: emoji yerine ikon
     final Map<String, (String, IconData)> sounds = {
@@ -191,20 +226,13 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     };
     // Kaynaklar ve lisanslar: assets/SES_KAYNAKLARI.md (yeni ses eklerken oraya da yaz)
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: sounds.entries.map((entry) {
+    final chips = sounds.entries.map((entry) {
           final isSelected = focusService.selectedSound == entry.key;
           final primaryColor = Theme.of(context).colorScheme.primary; 
           final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
           final onPrimaryColor = Theme.of(context).colorScheme.onPrimary;
 
-          return Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: InkWell(
+          return InkWell(
               onTap: () {
                 focusService.setSelectedSound(entry.key);
               },
@@ -234,9 +262,22 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                   ],
                 ),
               ),
-            ),
           );
-        }).toList(),
+        }).toList();
+
+    // Tablette hepsi görünsün diye satıra sarılır; telefonda yana kayar (dikey yer dar)
+    if (MediaQuery.sizeOf(context).shortestSide >= kMediumWidth) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: chips),
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [for (final chip in chips) Padding(padding: const EdgeInsets.only(right: 8.0), child: chip)],
       ),
     );
   }
@@ -248,6 +289,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
       builder: (context, child) {
         final focusService = FocusService.instance;
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        // Yatay telefon: boşluklar küçülür, başlat düğmesi kaydırmadan görünsün
+        final short = isShortHeight(MediaQuery.sizeOf(context));
         
         // --- KATI MOD (PENALTY) ARAYÜZÜ ---
         if (focusService.hasFailedFocus) {
@@ -336,18 +379,9 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
           ),
           body: Stack(
             children: [
-              // Sığarsa ortada durur, kısa ekranlarda taşmak yerine kayar
-              LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
-                    child: Center(
-                      child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (_isBreathing)
-                  Column(
+              _buildResponsiveBody(
+                breathing: _isBreathing
+                    ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       AnimatedBuilder(
@@ -383,7 +417,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       ),
                     ],
                   )
-                else ...[
+                    : null,
+                timerPart: [
                   if (focusService.isFailed)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 24),
@@ -434,8 +469,12 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                   builder: (context, remainingSecs, child) {
                     // Mola başlayana kadar yetişen ağaç gösterilir; mola sırasında kahve
                     final showCoffee = focusService.isBreakTime && !focusService.isCompleted;
-                    // Halka ekran yüksekliğine göre ölçeklenir (kısa ekranlarda sayfa taşmasın); bitki de onunla birlikte
-                    final ringSize = (MediaQuery.sizeOf(context).height * 0.28).clamp(170.0, 240.0);
+                    // Halka ekran yüksekliğine göre ölçeklenir (kısa ekranlarda sayfa taşmasın); bitki de onunla birlikte.
+                    // Yatay telefonda halka ve sayaç daha küçük: ikisi birlikte kaydırmadan görünsün.
+                    final screen = MediaQuery.sizeOf(context);
+                    final ringSize = short
+                        ? (screen.height * 0.4).clamp(120.0, 170.0)
+                        : (screen.height * 0.28).clamp(170.0, 240.0);
                     final plantScale = ringSize / 240.0;
                     return Column(
                       children: [
@@ -472,11 +511,11 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                             ],
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        SizedBox(height: short ? 12 : 24),
                         Text(
                           focusService.formattedTime, // get metodu anlık notifer değerini okuduğu için güncel değer yansır.
                           style: TextStyle(
-                            fontSize: 64,
+                            fontSize: short ? 48 : 64,
                             fontWeight: FontWeight.w300,
                             color: textColor,
                             // Sabit genişlikli rakamlar: sayaç akarken yazı sağa sola kaymaz
@@ -487,8 +526,9 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     );
                   },
                 ),
-
-                const SizedBox(height: 16),
+                ],
+                controls: [
+                SizedBox(height: short ? 4 : 16),
                 
                 if (!focusService.isRunning && !focusService.isBreakTime)
                   Column(
@@ -524,16 +564,16 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         ),
                       ),
 
-                if (!focusService.isRunning) const SizedBox(height: 16),
+                if (!focusService.isRunning) SizedBox(height: short ? 8 : 16),
                 
                 // Müzik / Ses Seçim Yatay Çubuğu
                 _buildSoundChipsRow(context, focusService),
                 
-                const SizedBox(height: 32),
+                SizedBox(height: short ? 16 : 32),
 
                 if (!focusService.isRunning && !focusService.isBreakTime)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
+                    padding: EdgeInsets.only(bottom: short ? 8 : 16),
                     child: Column(
                       children: [
                         ActionChip(
@@ -638,12 +678,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       child: Text('Molayı atla', style: TextStyle(color: textColor.withValues(alpha: 0.75))),
                     ),
                   ),
-                ], // end of else ...[
-              ], // end of children
-                      ),
-                    ),
-                  ),
-                ),
+                ],
               ),
 
           Align(
