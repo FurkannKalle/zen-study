@@ -749,8 +749,13 @@ class _ReviewPageState extends State<ReviewPage> {
                       physics: const NeverScrollableScrollPhysics(),
                       child: Container(
                         decoration: BoxDecoration(
+                          // Saydam başlangıç zemin renginin kendisi: Colors.transparent saydam siyahtır ve geçiş
+                          // ortada griye çalar
                           gradient: LinearGradient(
-                            colors: [Colors.transparent, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9)],
+                            colors: [
+                              Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
+                              Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9),
+                            ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                           ),
@@ -855,7 +860,8 @@ class _ReviewPageState extends State<ReviewPage> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            // Hafif yeşil zemin: kart rengindeki etiket beyazdan kreme geçen şeritte kayboluyordu
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(

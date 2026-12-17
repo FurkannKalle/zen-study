@@ -539,7 +539,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     child: Text(
                       _version == null ? '' : 'Sürüm $_version',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey.shade600,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                       ),
                     ),
                   ),
@@ -567,9 +567,10 @@ class _SettingsPageState extends State<SettingsPage> {
                               const SizedBox(height: 4),
                               Text(
                                 'Xiaomi, Huawei gibi bazı telefonlarda bildirimin zamanında gelmesi için bu uygulamanın pil kısıtlamasını kapatman gerekebilir.',
+                                // Sabit gri koyu kartta okunmuyordu (yaklaşık 3:1)
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontStyle: FontStyle.italic,
-                                  color: Colors.grey.shade600,
+                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                                 ),
                               ),
                             ],

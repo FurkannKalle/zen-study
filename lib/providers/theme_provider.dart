@@ -70,6 +70,10 @@ class ThemeProvider extends ChangeNotifier {
         onSurface: Colors.black87,
         error: Color(0xFFC4573A), // Terakota (Zor rengiyle aynı aile; açık zeminde okunur koyuluk)
         onError: Colors.white,
+        // Tanımsızken siyah kalıyordu (anahtar çerçevesi, çerçeveli düğmeler, sekme çizgisi); koyu
+        // temadaki gibi yeşil aileden yumuşak bir ton. outline yulafta 3,5:1 (kenarlık için yeterli).
+        outline: Color(0xFF7A8770),
+        outlineVariant: Color(0xFFD3D8C6),
       ),
       iconTheme: const IconThemeData(color: Color(0xFF1A3626)),
       fontFamily: 'Quicksand',
@@ -85,6 +89,9 @@ class ThemeProvider extends ChangeNotifier {
 
   // Gece Ormanı paleti: tüm yüzeyler aynı yeşil aileden (önceden Material'ın gri/mor varsayılanları karışıyordu).
   // Gövde metni saf krem yerine biraz kısık krem: gece uzun okumada göz yormaz.
+  // Okunabilirlik: yazı olarak da kullanılan yeşil (primary) en açık kartta bile 5:1'in üstünde
+  // (önceki #6B9A7B kartlarda 3,6–4,4 kalıyordu); ince Quicksand gövde metni koyu zeminde dağıldığı
+  // için koyu temada bir kademe kalın (Medium).
   static const Color _nightBackground = Color(0xFF0F1F16);
   static const Color _nightText = Color(0xFFE4DFD3);
   static const Color _nightTitle = Color(0xFFF4F1EA);
@@ -106,28 +113,30 @@ class ThemeProvider extends ChangeNotifier {
         ),
       ),
       colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF6B9A7B), // Pastel/Açık yeşil (Okunabilirlik için)
+        primary: Color(0xFF8DBA9C), // Açık adaçayı yeşili: koyu kartlarda yazı olarak da okunur
         onPrimary: _nightBackground,
         secondary: Color(0xFF8A9A5B),
         onSecondary: _nightBackground,
         surface: _nightBackground,
         onSurface: _nightText,
-        onSurfaceVariant: Color(0xFFB9B4A8),
+        onSurfaceVariant: Color(0xFFC9C4B8),
         surfaceContainerLowest: Color(0xFF0B1810),
         surfaceContainerLow: Color(0xFF132619),
         surfaceContainer: Color(0xFF17301F),
         surfaceContainerHigh: Color(0xFF1C3626),
         surfaceContainerHighest: Color(0xFF223F2D),
-        outline: Color(0xFF3A5444),
+        outline: Color(0xFF5E7A68), // kartın üstünde 3:1 (önceki ton anahtar çerçevesinde kayboluyordu)
         outlineVariant: Color(0xFF2A4233),
         error: Color(0xFFE88A6C), // Terakota (koyu zeminde okunur açıklık)
         onError: _nightBackground,
       ),
       iconTheme: const IconThemeData(color: _nightText),
       fontFamily: 'Quicksand',
-      textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Quicksand').copyWith(
-        bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
-        bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightText),
+      // Hazır koyu stillerin rengi Material'ın morumsu beyazı; hepsi gece paletinden
+      textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Quicksand', bodyColor: _nightText, displayColor: _nightTitle).copyWith(
+        bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightText, fontWeight: FontWeight.w500),
+        bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightText, fontWeight: FontWeight.w500),
+        bodySmall: const TextStyle(fontFamily: 'Quicksand', color: _nightText, fontWeight: FontWeight.w500),
         titleLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontWeight: FontWeight.bold),
       ),
     ));

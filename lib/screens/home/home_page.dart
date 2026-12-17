@@ -458,8 +458,9 @@ class _HomePageState extends State<HomePage> {
                           dayData['dayName'],
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: isToday ? 1.0 : 0.6),
+                            fontWeight: isToday ? FontWeight.bold : FontWeight.w500,
+                            // İnce ve 0.6 saydam yazı koyu kartta okunmuyordu (2,3:1); bugün kalınlığıyla ayrışır
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: isToday ? 1.0 : 0.9),
                           ),
                         ),
                         const SizedBox(height: 6),

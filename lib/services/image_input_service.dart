@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import '../core/constants.dart';
 
 /// Kamera/galeriden görsel alma ve kırpma: soru fotoğrafı ile çözüm fotoğrafı aynı akışı kullanır
 class ImageInputService {
@@ -63,6 +64,9 @@ class ImageInputService {
           toolbarTitle: cropTitle,
           toolbarColor: const Color(0xFF1A3626),
           toolbarWidgetColor: Colors.white,
+          // Seçili oran ve araç: kırpıcının varsayılan turuncusu yerine uygulamanın yaprak yeşili
+          // (alttaki beyaz şeritte de koyu çubukta da okunur)
+          activeControlsWidgetColor: AppConstants.easyColor,
           initAspectRatio: CropAspectRatioPreset.original,
           lockAspectRatio: false,
         ),

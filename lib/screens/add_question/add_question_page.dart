@@ -237,6 +237,17 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
     );
   }
 
+  /// Fotoğraf kutusunun genişliği (form ortada en fazla [_formMaxWidth], yanlarda 24 boşluk)
+  double _previewWidth(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width - 48).clamp(0.0, _formMaxWidth);
+
+  /// Telefonda 280. Tablette kutu genişlikle uzar: geniş ve alçak kalınca dikey bir sorunun yalnızca
+  /// ortadaki şeridi görünüyordu. Yatay telefonda ekran kısa, 280 kalır.
+  double _previewHeight(BuildContext context) {
+    if (isShortHeight(MediaQuery.sizeOf(context))) return 280;
+    return (_previewWidth(context) * 0.7).clamp(280.0, 440.0);
+  }
+
   Widget _buildPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Yeni Soru')),
@@ -258,7 +269,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
             GestureDetector(
               onTap: _chooseQuestionImage,
               child: Container(
-                height: 280,
+                height: _previewHeight(context),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(28),
@@ -279,7 +290,8 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
                             child: Image.file(
                               _selectedImage!, 
                               fit: BoxFit.cover,
-                              cacheWidth: 400,
+                              // Kutunun gerçek piksel genişliğinde çöz (sabit 400 tablette bulanıktı)
+                              cacheWidth: (_previewWidth(context) * MediaQuery.devicePixelRatioOf(context)).round(),
                             ),
                           ),
                           Positioned(

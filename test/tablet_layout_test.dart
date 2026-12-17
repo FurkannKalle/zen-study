@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_card_swiper/flutter_card_swiper.dart';
@@ -272,6 +274,43 @@ void main() {
         expect(theme.chipTheme.shape, isA<StadiumBorder>());
       });
     }
+  });
+
+  group('renk okunabilirliği', () {
+    setUp(() => SharedPreferences.setMockInitialValues({})); // ThemeProvider tercihi okur
+
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    test('koyu temada yeşil yazı ve ikincil yazı her kartta en az 4,5:1', () {
+      final theme = ThemeProvider().darkTheme;
+      final scheme = theme.colorScheme;
+      final surfaces = [
+        theme.scaffoldBackgroundColor,
+        theme.cardColor,
+        scheme.surfaceContainer,
+        scheme.surfaceContainerHigh,
+        scheme.surfaceContainerHighest,
+      ];
+      for (final surface in surfaces) {
+        expect(contrast(scheme.primary, surface), greaterThanOrEqualTo(4.5), reason: 'primary / $surface');
+        expect(contrast(scheme.onSurfaceVariant, surface), greaterThanOrEqualTo(4.5), reason: 'onSurfaceVariant / $surface');
+        // Koyu zeminde ince yazı dağılır: gövde metni bir kademe kalın
+        expect(theme.textTheme.bodyMedium!.fontWeight, FontWeight.w500);
+      }
+      expect(contrast(scheme.primary, scheme.onPrimary), greaterThanOrEqualTo(4.5)); // dolgulu düğme yazısı
+    });
+
+    test('kenarlıklar siyah değil, yine de zeminden ayrışır', () {
+      for (final theme in [ThemeProvider().lightTheme, ThemeProvider().darkTheme]) {
+        final outline = theme.colorScheme.outline;
+        expect(outline, isNot(Colors.black));
+        expect(theme.colorScheme.outlineVariant, isNot(Colors.black));
+        expect(contrast(outline, theme.cardColor), greaterThanOrEqualTo(3.0), reason: '${theme.brightness}');
+      }
+    });
   });
 
   group('yüzen SnackBar', () {
