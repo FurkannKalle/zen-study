@@ -14,6 +14,13 @@ int? daysUntil(DateTime? examDate, DateTime now) {
 String examCountdownLabel(String? exam) =>
     exam == null || exam == 'Diğer' ? 'Sınavına' : '$exam sınavına';
 
+/// Günün notu: karşılama ekranı ve ana sayfa aynı gün aynı cümleyi gösterir
+String dailyNoteFor(DateTime now) {
+  // UTC: yaz saati geçişi gün sayısını kaydırmasın
+  final dayOfYear = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(now.year)).inDays;
+  return AppConstants.dailyNotes[dayOfYear % AppConstants.dailyNotes.length];
+}
+
 class AppConstants {
   static const String appName = 'Zen Studyo';
 
@@ -35,10 +42,7 @@ class AppConstants {
   static const Color primaryAccent = Color(0xFF2E5C40); // Forest Green
   static const Color secondaryAccent = Color(0xFF8A9A5B); // Sage Green
   
-  // Feedback Colors (Swipe logic - Organic)
-  static const Color easyColor = Color(0xFF5E8C61); // Leaf Green (Right swipe - Kolay)
-  static const Color mediumColor = Color(0xFFC69C6D); // Earth / Mustard (Up swipe - Orta)
-  static const Color hardColor = Color(0xFFD96C4A); // Terracotta (Left swipe - Zor)
+  // Zorluk, seri ve grafik renkleri temaya göre değişir: lib/core/app_colors.dart
 
   // Typography Base
   static const Color textPrimary = Color(0xFF1A3626); // Very Dark Forest Green

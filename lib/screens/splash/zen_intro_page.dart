@@ -4,7 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../core/responsive.dart';
+import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
+import '../../providers/streak_provider.dart' show advanceStreak;
+import '../../widgets/brand_mark.dart';
+import '../../widgets/streak_pill.dart';
+import '../review/review_page.dart';
 
 /// Günlük karşılamanın en son gösterildiği gün (yyyy-MM-dd)
 const String kLastWelcomeDatePref = 'lastWelcomeDate';
@@ -23,15 +28,12 @@ String greetingFor(DateTime now) {
   return 'İyi geceler';
 }
 
-/// Seri yalnızca okunur (ana sayfa checkStreak ile günceller ve kutlar);
-/// son giriş dünden eskiyse seri kopmuştur, gösterilmez
-int readableStreak(int storedStreak, String? lastLoginIso, DateTime now) {
-  if (lastLoginIso == null) return 0;
-  final last = DateTime.tryParse(lastLoginIso);
-  if (last == null) return 0;
-  final today = DateTime(now.year, now.month, now.day);
-  final gap = today.difference(DateTime(last.year, last.month, last.day)).inDays;
-  return gap <= 1 ? storedStreak : 0;
+/// Karşılamada gösterilecek seri: kayıtlı değere arada kaçırılan günler işlenir. Yalnızca okunur;
+/// kaydı ana sayfa sorular yüklenince günceller ([StreakProvider.refresh]).
+int readableStreak(int storedStreak, String? lastDayIso, DateTime now, {DateTime? earliestDue}) {
+  final lastDay = DateTime.tryParse(lastDayIso ?? '');
+  if (lastDay == null) return 0;
+  return advanceStreak(streak: storedStreak, lastDay: lastDay, activeDays: const {}, earliestDue: earliestDue, today: now).streak;
 }
 
 /// Açılış: her seferinde kısa bir "Nefes" logo animasyonu, günün ilk açılışında ek olarak
@@ -57,7 +59,8 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
   bool _showWelcome = false;
   bool _leaving = false;
 
-  int _streak = 0;
+  int _storedStreak = 0;
+  String? _streakDay;
 
   @override
   void initState() {
@@ -91,9 +94,15 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
   Future<void> _loadWelcomeData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final streak = readableStreak(prefs.getInt('currentStreak') ?? 0, prefs.getString('lastLoginDate'), DateTime.now());
+      final streak = prefs.getInt('currentStreak') ?? 0;
+      final streakDay = prefs.getString('lastLoginDate');
       await prefs.setString(kLastWelcomeDatePref, _dayKey(DateTime.now()));
-      if (mounted) setState(() => _streak = streak);
+      if (mounted) {
+        setState(() {
+          _storedStreak = streak;
+          _streakDay = streakDay;
+        });
+      }
     } catch (_) {
       // Karşılama verisi okunamazsa seri rozeti gösterilmez; akış etkilenmez
     }
@@ -108,15 +117,18 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     }
   }
 
-  void _goNext() {
+  /// [review] verilirse ana ekranın üstünde doğrudan bugünün tekrarı açılır (geri dönünce ana ekran)
+  void _goNext({List<Question>? review}) {
     if (_leaving) return;
     _leaving = true;
-    Navigator.of(context).pushReplacement(PageRouteBuilder(
+    final navigator = Navigator.of(context);
+    navigator.pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 400),
       pageBuilder: (context, animation, secondaryAnimation) => widget.next,
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(opacity: animation, child: child),
     ));
+    if (review != null) navigator.push(MaterialPageRoute(builder: (_) => ReviewPage(questions: review)));
   }
 
   /// Dokununca: nefes sürüyorsa atla; karşılamadaysa uygulamaya geç
@@ -168,10 +180,8 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     final provider = context.watch<QuestionProvider>();
     final exam = provider.selectedExam;
     final daysLeft = daysUntil(provider.examDate, now);
-    final quotes = AppConstants.dailyNotes;
-    final dayOfYear = now.difference(DateTime(now.year)).inDays;
-    final quote = quotes[dayOfYear % quotes.length];
-    final dueCount = provider.dueQuestions.length;
+    final due = provider.dueQuestions;
+    final streak = readableStreak(_storedStreak, _streakDay, now, earliestDue: provider.earliestReview);
 
     final greeting = Text(
       greetingFor(now),
@@ -219,7 +229,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
               ],
             )
           else
-            Icon(Icons.spa, size: 96, color: colorScheme.primary),
+            const BrandMark(size: 120),
         ],
       ),
     );
@@ -241,40 +251,32 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
       spacing: 12,
       runSpacing: 12,
       children: [
-        if (_streak > 0)
-          _pill(context, Icons.local_fire_department, Colors.amber, 'Serin $_streak gün'),
-        if (!provider.isLoading)
-          _pill(
-            context,
-            Icons.style_outlined,
-            colorScheme.primary,
-            dueCount > 0 ? 'Bugün $dueCount tekrar var' : 'Bugün tekrar yok',
-          ),
+        // Sorular yüklenmeden serinin sürüp sürmediği bilinmez
+        if (streak > 0 && !provider.isLoading) StreakPill('Serin $streak gün'),
+        if (!provider.isLoading) _duePill(context, due.isEmpty ? 'Bugün tekrar yok' : 'Bugün ${due.length} tekrar var'),
       ],
     );
-    final quoteText = Text(
-      quote,
+    final noteText = Text(
+      dailyNoteFor(now),
       textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 15,
-        fontStyle: FontStyle.italic,
-        height: 1.5,
-        color: onSurface.withValues(alpha: 0.75),
-      ),
+      style: TextStyle(fontSize: 15, height: 1.5, color: onSurface.withValues(alpha: 0.75)),
     );
-    final startButton = ElevatedButton(
-      onPressed: () {
-        HapticFeedback.lightImpact();
-        _goNext();
-      },
-      style: ElevatedButton.styleFrom(
-        backgroundColor: colorScheme.primary,
-        foregroundColor: colorScheme.onPrimary,
-        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-      ),
-      child: const Text('Başla', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-    );
+    void start({List<Question>? review}) {
+      HapticFeedback.lightImpact();
+      _goNext(review: review);
+    }
+
+    // Bekleyen tekrar varsa ana düğme doğrudan ona götürür (önceden "Başla" yalnızca ana sayfayı açıyordu)
+    final startButton = due.isEmpty
+        ? FilledButton(onPressed: start, child: const Text('Başla'))
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton(onPressed: () => start(review: due), child: const Text('Tekrara başla')),
+              const SizedBox(height: 4),
+              TextButton(onPressed: start, child: const Text('Ana sayfaya geç')),
+            ],
+          );
 
     return Scaffold(
       key: const ValueKey('welcome'),
@@ -299,7 +301,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
                               const SizedBox(height: 20),
                               pills,
                               const SizedBox(height: 20),
-                              quoteText,
+                              noteText,
                               const SizedBox(height: 24),
                               startButton,
                             ],
@@ -320,7 +322,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
                         const SizedBox(height: 28),
                         pills,
                         const SizedBox(height: 32),
-                        quoteText,
+                        noteText,
                         const SizedBox(height: 40),
                         startButton,
                       ],
@@ -339,22 +341,20 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     );
   }
 
-  Widget _pill(BuildContext context, IconData icon, Color iconColor, String text) {
+  Widget _duePill(BuildContext context, String text) {
+    final color = Theme.of(context).colorScheme.primary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: iconColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(30),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: ShapeDecoration(color: color.withValues(alpha: 0.1), shape: const StadiumBorder()),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: iconColor),
+          Icon(Icons.style_outlined, size: 18, color: color),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               text,
-              style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+              style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
             ),
           ),
         ],

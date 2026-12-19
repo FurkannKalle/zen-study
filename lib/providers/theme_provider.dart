@@ -65,10 +65,28 @@ class ThemeProvider extends ChangeNotifier {
       colorScheme: const ColorScheme.light(
         primary: Color(0xFF1A3626),
         secondary: Color(0xFF8A9A5B), // Adaçayı
+        onSecondary: Color(0xFF1A3626),
         surface: Color(0xFFF9F6F0),
         onPrimary: Color(0xFFF9F6F0),
         onSurface: Colors.black87,
-        error: Color(0xFFC4573A), // Terakota (Zor rengiyle aynı aile; açık zeminde okunur koyuluk)
+        // Tanımsızken hepsi sayfa zeminiyle aynı renge düşüyor, kartlar kayboluyordu. Kartlar beyaz
+        // (cardColor); bu tonlar anahtar zemini, yer tutucu ve diyalog gibi ara yüzeyler için.
+        onSurfaceVariant: Color(0xFF4B574C),
+        surfaceContainerLowest: Colors.white,
+        surfaceContainerLow: Color(0xFFFDFBF7),
+        surfaceContainer: Color(0xFFF3F0E7),
+        surfaceContainerHigh: Color(0xFFEEEBE0),
+        surfaceContainerHighest: Color(0xFFE7E6DA),
+        // Seçili bölüm (Aktif/Arşiv, Tema): önceden koyu zeytin üstüne siyah yazıydı
+        secondaryContainer: Color(0xFFDCE6D3),
+        onSecondaryContainer: Color(0xFF1A3626),
+        primaryContainer: Color(0xFFDCE6D3),
+        onPrimaryContainer: Color(0xFF1A3626),
+        // Bildirim şeridi (SnackBar)
+        inverseSurface: Color(0xFF1A3626),
+        onInverseSurface: Color(0xFFF9F6F0),
+        inversePrimary: Color(0xFFA9CDB5),
+        error: Color(0xFFA84226), // Terakota (Zor rengiyle aynı; yulaf zeminde de 4,5:1'in üstünde)
         onError: Colors.white,
         // Tanımsızken siyah kalıyordu (anahtar çerçevesi, çerçeveli düğmeler, sekme çizgisi); koyu
         // temadaki gibi yeşil aileden yumuşak bir ton. outline yulafta 3,5:1 (kenarlık için yeterli).
@@ -80,9 +98,14 @@ class ThemeProvider extends ChangeNotifier {
       // Hazır metin temasındaki stiller 'Roboto' taşır ve yukarıdaki fontFamily'yi ezer;
       // apply ile düğmeler, başlıklar ve küçük yazılar dahil hepsi Quicksand olur
       textTheme: ThemeData.light().textTheme.apply(fontFamily: 'Quicksand').copyWith(
-        bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626)),
-        bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626)),
-        titleLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontWeight: FontWeight.bold),
+        // Gövde metni Medium: Quicksand'in normal kalınlığı küçük yazıda fazla ince kalıyordu
+        bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontWeight: FontWeight.w500),
+        bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontWeight: FontWeight.w500),
+        bodySmall: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontWeight: FontWeight.w500),
+        // Yazı rolleri: sayfa/pencere başlığı 20, kart ve bölüm başlığı 17, satır başlığı 15
+        titleLarge: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontSize: 20, fontWeight: FontWeight.bold),
+        titleMedium: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontSize: 17, fontWeight: FontWeight.bold),
+        titleSmall: const TextStyle(fontFamily: 'Quicksand', color: Color(0xFF1A3626), fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ));
   }
@@ -91,7 +114,7 @@ class ThemeProvider extends ChangeNotifier {
   // Gövde metni saf krem yerine biraz kısık krem: gece uzun okumada göz yormaz.
   // Okunabilirlik: yazı olarak da kullanılan yeşil (primary) en açık kartta bile 5:1'in üstünde
   // (önceki #6B9A7B kartlarda 3,6–4,4 kalıyordu); ince Quicksand gövde metni koyu zeminde dağıldığı
-  // için koyu temada bir kademe kalın (Medium).
+  // için burada da Medium.
   static const Color _nightBackground = Color(0xFF0F1F16);
   static const Color _nightText = Color(0xFFE4DFD3);
   static const Color _nightTitle = Color(0xFFF4F1EA);
@@ -125,6 +148,13 @@ class ThemeProvider extends ChangeNotifier {
         surfaceContainer: Color(0xFF17301F),
         surfaceContainerHigh: Color(0xFF1C3626),
         surfaceContainerHighest: Color(0xFF223F2D),
+        secondaryContainer: Color(0xFF34553F),
+        onSecondaryContainer: _nightText,
+        primaryContainer: Color(0xFF34553F),
+        onPrimaryContainer: _nightText,
+        inverseSurface: _nightText,
+        onInverseSurface: _nightBackground,
+        inversePrimary: Color(0xFF2E5C40),
         outline: Color(0xFF5E7A68), // kartın üstünde 3:1 (önceki ton anahtar çerçevesinde kayboluyordu)
         outlineVariant: Color(0xFF2A4233),
         error: Color(0xFFE88A6C), // Terakota (koyu zeminde okunur açıklık)
@@ -137,7 +167,9 @@ class ThemeProvider extends ChangeNotifier {
         bodyLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightText, fontWeight: FontWeight.w500),
         bodyMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightText, fontWeight: FontWeight.w500),
         bodySmall: const TextStyle(fontFamily: 'Quicksand', color: _nightText, fontWeight: FontWeight.w500),
-        titleLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontWeight: FontWeight.bold),
+        titleLarge: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontSize: 20, fontWeight: FontWeight.bold),
+        titleMedium: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontSize: 17, fontWeight: FontWeight.bold),
+        titleSmall: const TextStyle(fontFamily: 'Quicksand', color: _nightTitle, fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ));
   }
@@ -150,7 +182,43 @@ class ThemeProvider extends ChangeNotifier {
     final md = BorderRadius.circular(AppConstants.borderRadiusMd);
     OutlineInputBorder outline(Color color, [double width = 1]) =>
         OutlineInputBorder(borderRadius: md, borderSide: BorderSide(color: color, width: width));
+    final buttonText = base.textTheme.labelLarge!.copyWith(fontSize: 15, fontWeight: FontWeight.bold);
+    // Ana eylem düğmesi her ekranda aynı: dolu yeşil, hap biçimli, gölgesiz. Üç "Kaydet" düğmesi
+    // stil verilmediği için sayfa zemininde soluk yazı olarak kalıyordu.
+    final primaryButton = ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled)
+          ? colorScheme.onSurface.withValues(alpha: 0.12)
+          : colorScheme.primary),
+      foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled)
+          ? colorScheme.onSurface.withValues(alpha: 0.5)
+          : colorScheme.onPrimary),
+      elevation: const WidgetStatePropertyAll(0),
+      minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
+      textStyle: WidgetStatePropertyAll(buttonText),
+    );
     return base.copyWith(
+      elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton),
+      filledButtonTheme: FilledButtonThemeData(style: primaryButton),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+          side: WidgetStatePropertyAll(BorderSide(color: colorScheme.outline)),
+          textStyle: WidgetStatePropertyAll(buttonText),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(textStyle: WidgetStatePropertyAll(buttonText.copyWith(fontSize: 14))),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        elevation: 2,
+        extendedTextStyle: buttonText,
+      ),
+      dividerTheme: DividerThemeData(color: colorScheme.outlineVariant, thickness: 1, space: 1),
       // Bütün metin alanları ve açılır listeler aynı yuvarlak, dolgulu çerçevede (önceden Ders ve
       // Konu alt çizgili, hemen altındaki Not ve Etiket çerçeveliydi)
       inputDecorationTheme: InputDecorationThemeData(
@@ -163,8 +231,10 @@ class ThemeProvider extends ChangeNotifier {
         focusedErrorBorder: outline(colorScheme.error, 2),
         disabledBorder: outline(colorScheme.onSurface.withValues(alpha: 0.12)),
       ),
-      popupMenuTheme: PopupMenuThemeData(shape: RoundedRectangleBorder(borderRadius: md)),
+      popupMenuTheme: PopupMenuThemeData(color: base.cardColor, shape: RoundedRectangleBorder(borderRadius: md)),
       dialogTheme: DialogThemeData(
+        backgroundColor: base.cardColor,
+        titleTextStyle: base.textTheme.titleLarge,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.borderRadiusLg)),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
@@ -176,6 +246,10 @@ class ThemeProvider extends ChangeNotifier {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: md),
+        // Zemin, yazı ve düğme rengi tek yerde: ekranlar kendi rengini verince biri okunmaz kalıyordu
+        backgroundColor: colorScheme.inverseSurface,
+        contentTextStyle: base.textTheme.bodyMedium!.copyWith(color: colorScheme.onInverseSurface, fontWeight: FontWeight.w600),
+        actionTextColor: colorScheme.inversePrimary,
       ),
       // Rengi Material'ın varsayılanı, yalnızca köşe 4 yerine 8
       tooltipTheme: TooltipThemeData(
@@ -186,7 +260,21 @@ class ThemeProvider extends ChangeNotifier {
           borderRadius: BorderRadius.circular(8),
         ),
       ),
-      chipTheme: const ChipThemeData(shape: StadiumBorder()),
+      // Seçilebilen bütün çipler (ders, etiket, şık, kaynak): seçiliyken dolu yeşil
+      chipTheme: ChipThemeData(
+        shape: const StadiumBorder(),
+        showCheckmark: false,
+        backgroundColor: base.cardColor,
+        selectedColor: colorScheme.primary,
+        side: WidgetStateBorderSide.resolveWith((states) =>
+            BorderSide(color: states.contains(WidgetState.selected) ? colorScheme.primary : colorScheme.outlineVariant)),
+        labelStyle: base.textTheme.labelLarge!.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: WidgetStateColor.resolveWith(
+              (states) => states.contains(WidgetState.selected) ? colorScheme.onPrimary : colorScheme.onSurface),
+        ),
+      ),
     );
   }
 }

@@ -88,17 +88,18 @@ Future<void> _startApp() async {
     Sentry.captureException(e, stackTrace: stack);
   }
 
-  // Widget'tan ya da odak sayacı bildiriminden açıldıysa doğrudan Zen Odak sekmesi
-  bool launchedFromWidget = false;
+  // Odak sayacı bildiriminden (ya da eski sürümün ana ekran widget'ından) açıldıysa doğrudan Odak
+  // sekmesi. Yeni widget zen://today gönderir; normal açılış gibi Bugün sekmesine gider.
+  bool launchedToFocus = false;
   try {
     await HomeWidget.setAppGroupId('group.zen');
     final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
-    launchedFromWidget = initialUri?.toString() == 'zen://focus';
+    launchedToFocus = initialUri?.toString() == 'zen://focus';
   } catch (e, stack) {
     Sentry.captureException(e, stackTrace: stack);
   }
-  if (!launchedFromWidget) {
-    launchedFromWidget = await NotificationService.instance.launchedFromFocusNotification();
+  if (!launchedToFocus) {
+    launchedToFocus = await NotificationService.instance.launchedFromFocusNotification();
   }
 
   // Ekran kilitliyken uygulama kapandıysa yarım kalan odak seansı hemen geri yüklensin
@@ -119,11 +120,11 @@ Future<void> _startApp() async {
       child: SoruTakipApp(
         initialExam: initialExam,
         isFirstTime: isFirstTime,
-        launchedFromWidget: launchedFromWidget,
+        launchedToFocus: launchedToFocus,
         // Günün ilk açılışı; widget'tan hızlı açılışta ve ilk kurulum akışında gösterilmez
         showDailyWelcome: !isFirstTime &&
             initialExam != null &&
-            !launchedFromWidget &&
+            !launchedToFocus &&
             shouldShowDailyWelcome(lastWelcomeDay, DateTime.now()),
       ),
     ),
@@ -133,13 +134,13 @@ Future<void> _startApp() async {
 class SoruTakipApp extends StatelessWidget {
   final String? initialExam;
   final bool isFirstTime;
-  final bool launchedFromWidget;
+  final bool launchedToFocus;
   final bool showDailyWelcome;
   const SoruTakipApp({
     super.key,
     this.initialExam,
     required this.isFirstTime,
-    this.launchedFromWidget = false,
+    this.launchedToFocus = false,
     this.showDailyWelcome = false,
   });
 
@@ -168,7 +169,7 @@ class SoruTakipApp extends StatelessWidget {
             showDailyWelcome: showDailyWelcome,
             next: isFirstTime
                 ? const OnboardingPage()
-                : (initialExam == null ? const ExamSelectionPage() : MainLayout(initialIndex: launchedFromWidget ? 1 : 0)),
+                : (initialExam == null ? const ExamSelectionPage() : MainLayout(initialIndex: launchedToFocus ? MainLayout.focusTab : MainLayout.todayTab)),
           ),
         );
       },

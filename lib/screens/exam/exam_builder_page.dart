@@ -8,6 +8,7 @@ import '../../core/responsive.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../services/pdf_service.dart';
+import '../../widgets/app_card.dart';
 import '../all_questions/all_questions_page.dart';
 import '../all_questions/pdf_reorder_page.dart';
 import 'exam_preview_page.dart';
@@ -191,26 +192,27 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
           ..._buildAnswerOptions(selection),
         ],
       )),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: CenteredContent(
-          child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.icon(
-            onPressed: selection.isEmpty || _building ? null : () => _preview(selection),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-            icon: _building
-                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: colorScheme.onPrimary))
-                : const Icon(Icons.visibility_outlined),
-            label: Text(
-              _building ? 'Hazırlanıyor…' : (selection.isEmpty ? 'Soru seç' : 'Önizle (${selection.length} soru)'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: CenteredContent(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: FilledButton.icon(
+                onPressed: selection.isEmpty || _building ? null : () => _preview(selection),
+                icon: _building
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: colorScheme.onPrimary))
+                    : const Icon(Icons.visibility_outlined),
+                label: Text(
+                  _building ? 'Hazırlanıyor…' : (selection.isEmpty ? 'Soru seç' : 'Önizle (${selection.length} soru)'),
+                ),
+              ),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -218,10 +220,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Text(
-          title,
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
-        ),
+        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
       );
 
   // --- Hızlı seçim: kaynak, ders, sayı, karıştır ---
@@ -238,8 +237,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
 
     return [
       Wrap(
-        spacing: 8,
-        runSpacing: 8,
+        spacing: 8, // Satır arası boşluğu çiplerin dokunma payı zaten veriyor
         children: [
           for (final (source, text) in [
             (ExamSource.all, 'Tümü'),
@@ -249,7 +247,6 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
             ChoiceChip(
               label: Text(label(source, text)),
               selected: _source == source,
-              showCheckmark: false, // ders çipleriyle aynı görünüm
               onSelected: (_) {
                 HapticFeedback.selectionClick();
                 setState(() {
@@ -262,7 +259,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
         ],
       ),
       if (subjects.length > 1) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
         SizedBox(
           height: 40,
           child: ListView(
@@ -271,10 +268,9 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
               for (final subject in <String?>[null, ...subjects])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
+                  child: ChoiceChip(
                     label: Text(subject ?? 'Tüm dersler'),
                     selected: _subject == subject,
-                    showCheckmark: false,
                     onSelected: (_) {
                       HapticFeedback.selectionClick();
                       setState(() => _subject = subject);
@@ -295,7 +291,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
                 : _source == ExamSource.due
                     ? 'Bugün sırası gelen soru yok.'
                     : 'Bu seçimde soru yok.',
-            style: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.7)),
+            style: TextStyle(color: colorScheme.onSurfaceVariant),
           ),
         )
       else ...[
@@ -338,12 +334,8 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
 
   Widget _buildManualInfo(BuildContext context, List<Question> selection) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Row(
         children: [
           Icon(Icons.checklist, color: colorScheme.primary),
@@ -387,6 +379,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
                       width: 56,
                       height: 64,
                       fit: BoxFit.cover,
+                      alignment: Alignment.topLeft,
                       cacheWidth: 168,
                       errorBuilder: (_, _, _) => Container(width: 56, height: 64, color: colorScheme.surfaceContainerHighest),
                     ),

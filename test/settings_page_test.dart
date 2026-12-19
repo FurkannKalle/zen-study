@@ -10,6 +10,7 @@ import 'package:soru_takip_uygulamasi/providers/streak_provider.dart';
 import 'package:soru_takip_uygulamasi/providers/theme_provider.dart';
 import 'package:soru_takip_uygulamasi/screens/settings/settings_page.dart';
 import 'package:soru_takip_uygulamasi/services/crash_reporting.dart';
+import 'package:soru_takip_uygulamasi/widgets/brand_mark.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,12 +67,12 @@ void main() {
     await pumpSettings(tester);
 
     // Logo da listenin içinde: sayfayla birlikte kayıp gider
-    expect(find.descendant(of: find.byType(Scrollable), matching: find.byIcon(Icons.spa)), findsOneWidget);
+    expect(find.descendant(of: find.byType(Scrollable), matching: find.byType(BrandMark)), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Açık Kaynak Lisansları'), 300);
     expect(find.text('Açık Kaynak Lisansları'), findsOneWidget);
     expect(find.text('Hata Raporları'), findsOneWidget);
-    expect(find.byIcon(Icons.spa), findsNothing);
+    expect(find.byType(BrandMark), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

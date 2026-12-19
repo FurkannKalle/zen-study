@@ -280,7 +280,7 @@ class NotificationService {
     await _notificationsPlugin.zonedSchedule(
       id: _dailyReminderId,
       title: 'Bugünkü tekrarın seni bekliyor',
-      body: 'Serini sürdürmek için birkaç soruya göz at.',
+      body: 'Bir tekrar serini sürdürmeye yeter.',
       scheduledDate: scheduledDate,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

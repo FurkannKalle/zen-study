@@ -9,12 +9,15 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../providers/streak_provider.dart';
-import '../../core/constants.dart';
+import '../../core/app_colors.dart';
 import '../../core/responsive.dart';
 import '../../services/review_service.dart';
 import '../../widgets/answer_editor.dart';
+import '../../widgets/brand_mark.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../../widgets/scratchpad_overlay.dart';
+import '../../widgets/streak_pill.dart';
 
 /// Kart sürüklenirken hangi zorluğun gösterileceği: sağ = Kolay (2), sol = Zor (0), yukarı = Orta (1).
 /// [strength] 0..1 arası belirginliktir (100 = kaydırma eşiği). Çok küçük hareketlerde ve aşağı yönde null döner.
@@ -30,6 +33,23 @@ import '../../widgets/scratchpad_overlay.dart';
   return (difficulty: 1, strength: (ay / 100).clamp(0.0, 1.0));
 }
 
+/// Destede işaretlenmiş bir kart; sonuncusu geri alınabilir
+class _Mark {
+  _Mark({required this.before, required this.difficulty}) : archived = difficulty == null;
+
+  /// Sorunun işaretlenmeden önceki hali
+  final Question before;
+
+  /// 0 = Zor, 1 = Orta, 2 = Kolay; null = "artık biliyorum"
+  final int? difficulty;
+
+  /// Arşivde mi ("Kolay"dan sonra gelen öneriyle de arşivlenmiş olabilir)
+  bool archived;
+
+  /// Sorunun ve serinin kaydı; geri alma bunun bitmesini bekler
+  late final Future<void> saved;
+}
+
 class ReviewPage extends StatefulWidget {
   final List<Question> questions;
 
@@ -42,12 +62,19 @@ class ReviewPage extends StatefulWidget {
 class _ReviewPageState extends State<ReviewPage> {
   final CardSwiperController controller = CardSwiperController();
   late List<Question> _deck;
-  int _currentIndex = 0;
   bool isScratchpadActive = false;
   bool _finished = false;
-  // Oturum özeti için: 0 = Zor, 1 = Orta, 2 = Kolay
-  final Map<int, int> _results = {0: 0, 1: 0, 2: 0};
-  int _archivedCount = 0;
+
+  /// İşaretlenen kartlar sırasıyla; ilerleme ve oturum özeti de buradan okunur
+  final List<_Mark> _marks = [];
+  int get _currentIndex => _marks.length;
+  int _countOf(int difficulty) => _marks.where((m) => m.difficulty == difficulty).length;
+  bool _undoing = false;
+
+  /// Kart destesinin kaçıncı karttan kurulduğu. Deste kendi geçmişini tutar; bitince kapandığı için
+  /// geri alınca bu karttan yeniden kurulur.
+  int _deckStart = 0;
+
   // Cevabı açılmış kartlar (soru id'si); açılana kadar doğru şık gizli kalır
   final Set<int?> _revealed = {};
 
@@ -197,78 +224,112 @@ class _ReviewPageState extends State<ReviewPage> {
     );
   }
 
-  bool _onSwipe(
-    int previousIndex,
-    int? currentIndex,
-    CardSwiperDirection direction,
-  ) {
-    if (_deck.isEmpty || previousIndex >= _deck.length) return false;
-    
-    final question = _deck[previousIndex];
+  bool _onSwipe(int previousIndex, int? currentIndex, CardSwiperDirection direction) {
+    if (_undoing || previousIndex >= _deck.length) return false;
 
-    // Aşağı yön sürüklemeyle kapalı; yalnızca "Biliyorum" düğmesinden gelir: soru arşive kaldırılır
-    if (direction == CardSwiperDirection.bottom) {
+    final provider = context.read<QuestionProvider>();
+    final streak = context.read<StreakProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final question = provider.questionById(_deck[previousIndex].id) ?? _deck[previousIndex];
+
+    final int? difficulty = switch (direction) {
+      // Aşağı yön sürüklemeyle kapalı; yalnızca "Biliyorum" düğmesinden gelir: soru arşive kaldırılır
+      CardSwiperDirection.bottom => null,
+      CardSwiperDirection.right => 2,
+      CardSwiperDirection.left => 0,
+      _ => 1,
+    };
+    final mark = _Mark(before: question, difficulty: difficulty);
+
+    if (difficulty == null) {
       HapticFeedback.mediumImpact();
-      _archive(question, context.read<QuestionProvider>(), ScaffoldMessenger.of(context));
-      context.read<StreakProvider>().incrementDailyReview();
-      setState(() {
-        _currentIndex = previousIndex + 1;
-        _archivedCount++;
-      });
-      return true;
+      mark.saved = Future.wait([_archive(mark, provider, messenger), streak.incrementDailyReview()]);
+    } else {
+      HapticFeedback.lightImpact();
+      mark.saved = Future.wait([provider.reviewQuestion(question, difficulty), streak.incrementDailyReview()]);
     }
+    setState(() => _marks.add(mark));
 
-    int difficulty = 1;
-    if (direction == CardSwiperDirection.right) {
-      difficulty = 2;
-    } else if (direction == CardSwiperDirection.left) {
-      difficulty = 0;
-    }
-
-    HapticFeedback.lightImpact();
-    // Kart destesindeki hal tekrar öncesi haldir: art arda ikinci "Kolay" mı?
-    final suggestArchive = shouldSuggestArchive(question, difficulty);
-    context.read<QuestionProvider>().reviewQuestion(question, difficulty);
-    context.read<StreakProvider>().incrementDailyReview();
-
-    // Kütüphanenin (flutter_card_swiper) çökmesini engellemek için mevcut durumu takip ediyoruz
-    setState(() {
-      _currentIndex = previousIndex + 1;
-      _results[difficulty] = _results[difficulty]! + 1;
-    });
-
-    if (suggestArchive) _suggestArchive(question);
+    // Sorunun önceki tekrarı da "Kolay" mıydı?
+    if (difficulty != null && shouldSuggestArchive(question, difficulty)) _suggestArchive(mark, provider, messenger);
     return true;
+  }
+
+  // --- GERİ AL ---
+
+  /// Son işaretlemeyi geri alır: soru, bugünkü tekrar sayısı ve seri önceki haline, kart desteye döner
+  Future<void> _undoLast() async {
+    if (_undoing || _marks.isEmpty) return;
+    _undoing = true; // kayıt geri yazılırken yeni kart işaretlenmesin
+    final provider = context.read<QuestionProvider>();
+    final streak = context.read<StreakProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar(); // bu karta ait arşiv mesajı ya da önerisi kalmasın
+    final mark = _marks.last;
+    try {
+      await mark.saved.catchError((_) {}); // kayıt hatası zaten raporlandı
+      await provider.restoreQuestionState(mark.before);
+      await streak.undoDailyReview();
+    } catch (e, stack) {
+      Sentry.captureException(e, stackTrace: stack);
+      messenger.showSnackBar(const SnackBar(content: Text('İşaretleme geri alınamadı. Lütfen tekrar dene.')));
+      _undoing = false;
+      return;
+    }
+    _undoing = false;
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _marks.removeLast();
+      if (_finished || _currentIndex < _deckStart) {
+        _deckStart = _currentIndex;
+        _finished = false;
+      } else {
+        controller.undo(); // kart gittiği yönden geri gelir
+      }
+    });
   }
 
   // --- ARŞİV ("Artık biliyorum") ---
 
   // provider ve messenger çağıran tarafından verilir: öneri mesajındaki "Arşivle"ye
   // kullanıcı tekrar ekranından çıktıktan sonra da basabilir (o anda bu sayfanın context'i geçersizdir)
-  Future<void> _archive(Question question, QuestionProvider provider, ScaffoldMessengerState messenger) async {
+  Future<void> _archive(_Mark mark, QuestionProvider provider, ScaffoldMessengerState messenger) async {
     try {
-      final before = await provider.archiveQuestion(question);
+      final before = await provider.archiveQuestion(mark.before);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           content: const Text('Arşive kaldırıldı. Bu soru artık tekrarlarında çıkmayacak.'),
           action: SnackBarAction(
             label: 'Geri al',
-            onPressed: () => _undoArchive(provider, messenger, before),
+            onPressed: () {
+              // Son karttıysa kart desteye de döner; sonrasında başka kart işaretlendiyse yalnızca arşivden çıkar
+              if (mounted && mark.difficulty == null && _marks.isNotEmpty && identical(_marks.last, mark)) {
+                _undoLast();
+              } else {
+                _undoArchive(mark, provider, messenger, before);
+              }
+            },
           ),
         ));
     } catch (e, stack) {
       Sentry.captureException(e, stackTrace: stack);
-      if (mounted) setState(() => _archivedCount = (_archivedCount - 1).clamp(0, _deck.length));
+      _setArchived(mark, false);
       messenger.showSnackBar(const SnackBar(content: Text('Soru arşive kaldırılamadı. Lütfen tekrar dene.')));
     }
   }
 
+  void _setArchived(_Mark mark, bool archived) {
+    mark.archived = archived;
+    if (mounted) setState(() {});
+  }
+
   // Sayfa kapanmış olabilir: provider ve messenger önceden alınır
-  Future<void> _undoArchive(QuestionProvider provider, ScaffoldMessengerState messenger, Question before) async {
+  Future<void> _undoArchive(_Mark mark, QuestionProvider provider, ScaffoldMessengerState messenger, Question before) async {
     try {
       await provider.restoreQuestionState(before);
-      if (mounted) setState(() => _archivedCount = (_archivedCount - 1).clamp(0, _deck.length));
+      _setArchived(mark, false);
       messenger.showSnackBar(const SnackBar(content: Text('Soru tekrar listene geri döndü.')));
     } catch (e, stack) {
       Sentry.captureException(e, stackTrace: stack);
@@ -276,9 +337,7 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   /// Art arda ikinci "Kolay": arşivi nazikçe öner (karar kullanıcıda)
-  void _suggestArchive(Question question) {
-    final provider = context.read<QuestionProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+  void _suggestArchive(_Mark mark, QuestionProvider provider, ScaffoldMessengerState messenger) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
@@ -287,8 +346,8 @@ class _ReviewPageState extends State<ReviewPage> {
         action: SnackBarAction(
           label: 'Arşivle',
           onPressed: () {
-            if (mounted) setState(() => _archivedCount++);
-            _archive(question, provider, messenger);
+            _setArchived(mark, true);
+            _archive(mark, provider, messenger);
           },
         ),
       ));
@@ -300,81 +359,82 @@ class _ReviewPageState extends State<ReviewPage> {
     int remaining = _deck.length - _currentIndex;
     int displayCount = remaining > 3 ? 3 : (remaining <= 0 ? 1 : remaining);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tekrar'),
-        actions: [
-          // İlerleme sayacı (ör. 3 / 12)
-          if (_deck.isNotEmpty && !_finished)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Text(
-                  '${(_currentIndex + 1).clamp(1, _deck.length)} / ${_deck.length}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // Geri tuşu önce açık karalama kâğıdını kapatır
+    return PopScope(
+      canPop: !isScratchpadActive,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => isScratchpadActive = false);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Tekrar'),
+          actions: [
+            // İlerleme sayacı (ör. 3 / 12)
+            if (_deck.isNotEmpty && !_finished)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    '${(_currentIndex + 1).clamp(1, _deck.length)} / ${_deck.length}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
+            if (_deck.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.undo),
+                tooltip: 'Son işaretlemeyi geri al',
+                onPressed: _marks.isEmpty ? null : _undoLast,
+              ),
+            if (_deck.isNotEmpty && !_finished)
+              IconButton(
+                icon: const Icon(Icons.note_alt_outlined), // boş hesap kâğıdı; soru üzerine çizim "draw" simgesini kullanır
+                tooltip: 'Karalama kağıdı',
+                onPressed: () => setState(() => isScratchpadActive = !isScratchpadActive),
+              ),
+          ],
+        ),
+        body: Stack(
+          children: [
+            SafeArea(
+              child: _deck.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.check_circle_outline,
+                      title: 'Tekrar edilecek soru yok',
+                      body: 'Zamanı gelen sorular Bugün sekmesinde görünür.',
+                    )
+                  : _finished
+                      ? _buildSummary()
+                      : Column(
+                          children: [
+                            LinearProgressIndicator(
+                              value: _currentIndex / _deck.length,
+                              minHeight: 3,
+                              backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
+                            ),
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) => _buildDeckArea(constraints, displayCount),
+                              ),
+                            ),
+                          ],
+                        ),
             ),
-          IconButton(
-            icon: const Icon(Icons.note_alt_outlined), // boş hesap kâğıdı; soru üzerine çizim "draw" simgesini kullanır
-            tooltip: 'Karalama kağıdı',
-            onPressed: () {
-              setState(() {
-                isScratchpadActive = !isScratchpadActive;
-              });
-            },
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SafeArea(
-            child: _deck.isEmpty
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.spa_outlined, size: 64, color: Theme.of(context).colorScheme.secondary),
-                    const SizedBox(height: 16),
-                    Text(
-                      "Tekrar edilecek soru yok.",
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-              )
-            : _finished
-            ? _buildSummary()
-            : Column(
-                children: [
-                  LinearProgressIndicator(
-                    value: _currentIndex / _deck.length,
-                    minHeight: 3,
-                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => _buildDeckArea(constraints, displayCount),
-                    ),
-                  ),
-                ],
-              ),
-          ),
-          
-          ScratchpadOverlay(
-            isVisible: isScratchpadActive,
-            onClose: () {
-              setState(() {
-                isScratchpadActive = false;
-              });
-            },
-          ),
-        ],
+            ScratchpadOverlay(
+              isVisible: isScratchpadActive,
+              // Her sorunun hesabı ayrı kâğıtta: kart değişince önceki çizim temizlenir
+              page: _currentIndex,
+              onClose: () => setState(() => isScratchpadActive = false),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -426,26 +486,43 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Widget _buildSwiper(int displayCount, {required bool short}) {
     return CardSwiper(
-                      controller: controller,
-                      cardsCount: _deck.length,
-                      onSwipe: _onSwipe,
-                      numberOfCardsDisplayed: displayCount,
-                      // Aşağı kaydırmanın karşılığı yok; yalnızca Zor / Orta / Kolay yönleri
-                      allowedSwipeDirection: const AllowedSwipeDirection.only(left: true, right: true, up: true),
-                      onEnd: () {
-                        HapticFeedback.mediumImpact();
-                        setState(() => _finished = true);
-                        // Bir çalışma seansı bitti: kurallar izin verirse mağaza puanı istenir
-                        if (_deck.length >= reviewMinDeckSize) ReviewService.instance.maybeAskForReview();
-                      },
-                      // Kısa (yatay) ekranda arkadaki kartlar daha az yer kaplasın
-                      backCardOffset: Offset(0, short ? 14 : 30),
-                      padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: short ? 10.0 : 16.0),
-                      cardBuilder: (context, index, percentThresholdX, percentThresholdY) {
-                        return _buildCardWidget(_deck[index], percentThresholdX, percentThresholdY);
-                      },
-                    );
+      key: ValueKey(_deckStart),
+      initialIndex: _deckStart,
+      controller: controller,
+      cardsCount: _deck.length,
+      onSwipe: _onSwipe,
+      numberOfCardsDisplayed: displayCount,
+      // Aşağı kaydırmanın karşılığı yok; yalnızca Zor / Orta / Kolay yönleri
+      allowedSwipeDirection: const AllowedSwipeDirection.only(left: true, right: true, up: true),
+      onEnd: () {
+        HapticFeedback.mediumImpact();
+        setState(() {
+          _finished = true;
+          isScratchpadActive = false;
+        });
+        // Bir çalışma seansı bitti: kurallar izin verirse mağaza puanı istenir
+        if (_deck.length >= reviewMinDeckSize) ReviewService.instance.maybeAskForReview();
+      },
+      // Kısa (yatay) ekranda arkadaki kartlar daha az yer kaplasın
+      backCardOffset: Offset(0, short ? 14 : 30),
+      padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: short ? 10.0 : 16.0),
+      cardBuilder: (context, index, percentThresholdX, percentThresholdY) {
+        return _buildCardWidget(_deck[index], percentThresholdX, percentThresholdY);
+      },
+    );
   }
+
+  static const List<({IconData icon, String text, CardSwiperDirection direction})> _choices = [
+    (icon: Icons.sentiment_dissatisfied_outlined, text: 'Zor\n(Sola)', direction: CardSwiperDirection.left),
+    (icon: Icons.sentiment_neutral_outlined, text: 'Orta\n(Yukarı)', direction: CardSwiperDirection.top),
+    (icon: Icons.sentiment_satisfied_outlined, text: 'Kolay\n(Sağa)', direction: CardSwiperDirection.right),
+  ];
+
+  /// Zor / Orta / Kolay düğmeleri (listedeki sıra zorluk değeridir)
+  List<Widget> _legendItems({bool compact = false}) => [
+        for (final (difficulty, choice) in _choices.indexed)
+          _buildLegendItem(choice.icon, AppColors.of(context).difficulty(difficulty), choice.text, choice.direction, compact: compact),
+      ];
 
   /// Yatay ekranda kartın sağındaki dikey düğme sütunu
   Widget _buildSideLegend() {
@@ -456,9 +533,7 @@ class _ReviewPageState extends State<ReviewPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildLegendItem(Icons.energy_savings_leaf_outlined, AppConstants.hardColor, "Zor\n(Sola)", CardSwiperDirection.left, compact: true),
-            _buildLegendItem(Icons.water_drop_outlined, AppConstants.mediumColor, "Orta\n(Yukarı)", CardSwiperDirection.top, compact: true),
-            _buildLegendItem(Icons.eco_rounded, AppConstants.easyColor, "Kolay\n(Sağa)", CardSwiperDirection.right, compact: true),
+            ..._legendItems(compact: true),
             const SizedBox(height: 8),
             _buildArchiveButton(),
           ],
@@ -472,11 +547,7 @@ class _ReviewPageState extends State<ReviewPage> {
     return TextButton.icon(
       onPressed: () => controller.swipe(CardSwiperDirection.bottom),
       icon: const Icon(Icons.check_circle_outline),
-      label: const Text('Bu soruyu artık biliyorum', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
-      style: TextButton.styleFrom(
-        foregroundColor: Theme.of(context).colorScheme.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      ),
+      label: const Text('Bu soruyu artık biliyorum', textAlign: TextAlign.center),
     );
   }
 
@@ -488,11 +559,7 @@ class _ReviewPageState extends State<ReviewPage> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildLegendItem(Icons.energy_savings_leaf_outlined, AppConstants.hardColor, "Zor\n(Sola)", CardSwiperDirection.left),
-              _buildLegendItem(Icons.water_drop_outlined, AppConstants.mediumColor, "Orta\n(Yukarı)", CardSwiperDirection.top),
-              _buildLegendItem(Icons.eco_rounded, AppConstants.easyColor, "Kolay\n(Sağa)", CardSwiperDirection.right),
-            ],
+            children: _legendItems(),
           ),
           const SizedBox(height: 8),
           _buildArchiveButton(),
@@ -539,23 +606,10 @@ class _ReviewPageState extends State<ReviewPage> {
     final days = nextReviewInterval(question.interval, hint.difficulty);
     final when = days == 1 ? 'Yarın tekrar' : '$days gün sonra';
 
-    final Color color;
-    final String label;
-    final Color textColor;
-    switch (hint.difficulty) {
-      case 0:
-        color = AppConstants.hardColor;
-        label = 'ZOR';
-        textColor = Colors.white;
-      case 1:
-        color = AppConstants.mediumColor;
-        label = 'ORTA';
-        textColor = AppConstants.textSecondary; // Hardal zeminde beyaz okunmuyor
-      default:
-        color = AppConstants.easyColor;
-        label = 'KOLAY';
-        textColor = Colors.white;
-    }
+    final colors = AppColors.of(context);
+    final color = colors.difficulty(hint.difficulty);
+    final textColor = colors.onDifficulty;
+    final label = const ['ZOR', 'ORTA', 'KOLAY'][hint.difficulty];
     final opacity = hint.strength;
 
     return IgnorePointer(
@@ -589,10 +643,12 @@ class _ReviewPageState extends State<ReviewPage> {
 
   /// Deste bitince gösterilen oturum özeti
   Widget _buildSummary() {
-    final total = _results.values.fold(0, (sum, count) => sum + count);
-    final hard = _results[0]!;
-    final streak = context.watch<StreakProvider>().currentStreak;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final counts = [for (var difficulty = 0; difficulty < 3; difficulty++) _countOf(difficulty)];
+    final total = counts.fold(0, (sum, count) => sum + count);
+    final archived = _marks.where((m) => m.archived).length;
+    final streak = context.watch<StreakProvider>();
+    final colors = AppColors.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Center(
       child: SingleChildScrollView(
@@ -600,72 +656,54 @@ class _ReviewPageState extends State<ReviewPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.spa, size: 72, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
+            const BrandMark(size: 88),
+            const SizedBox(height: 20),
             Text(
               'Oturum tamamlandı',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: onSurface),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: colorScheme.onSurface),
             ),
-            const SizedBox(height: 8),
-            Text(
-              total > 0 ? '$total soru tekrar edildi' : 'Bu oturumda hiç tekrar yapılmadı',
-              style: TextStyle(fontSize: 16, color: onSurface.withValues(alpha: 0.75)),
-            ),
-            if (_archivedCount > 0) ...[
+            if (total > 0) ...[
+              const SizedBox(height: 8),
+              Text('$total soru tekrar edildi', style: TextStyle(fontSize: 16, color: colorScheme.onSurfaceVariant)),
+            ],
+            if (archived > 0) ...[
               const SizedBox(height: 6),
               Text(
-                '$_archivedCount soru arşive kaldırıldı',
+                '$archived soru arşive kaldırıldı',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: colorScheme.primary),
               ),
             ],
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildSummaryCount('Zor', _results[0]!, AppConstants.hardColor),
-                _buildSummaryCount('Orta', _results[1]!, AppConstants.mediumColor),
-                _buildSummaryCount('Kolay', _results[2]!, AppConstants.easyColor),
-              ],
-            ),
-            if (hard > 0) ...[
+            if (total > 0) ...[
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildSummaryCount('Zor', counts[0], colors.hard),
+                  _buildSummaryCount('Orta', counts[1], colors.medium),
+                  _buildSummaryCount('Kolay', counts[2], colors.easy),
+                ],
+              ),
+            ],
+            if (counts[0] > 0) ...[
               const SizedBox(height: 20),
               Text(
-                'Zor işaretlediğin $hard soru yarın tekrar karşına çıkacak.',
+                'Zor işaretlediğin ${counts[0]} soru yarın tekrar karşına çıkacak.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: onSurface.withValues(alpha: 0.75)),
+                style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
               ),
             ],
-            if (streak > 0) ...[
+            if (streak.currentStreak > 0) ...[
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.local_fire_department, color: Colors.amber, size: 20),
-                    const SizedBox(width: 6),
-                    Text('Serin $streak gün', style: TextStyle(fontWeight: FontWeight.bold, color: onSurface)),
-                  ],
-                ),
-              ),
+              StreakPill(switch ((streak.increasedToday, streak.currentStreak)) {
+                (true, 1) => 'Serin bugün başladı',
+                (true, final days) => 'Serin $days güne ulaştı',
+                (false, final days) => 'Serin $days gün',
+              }),
             ],
             const SizedBox(height: 32),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-              ),
-              child: const Text('Ana sayfaya dön', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            ),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Bitir')),
           ],
         ),
       ),
@@ -689,30 +727,31 @@ class _ReviewPageState extends State<ReviewPage> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75))),
+        Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
 
   Widget _buildCardWidget(Question question, [int percentX = 0, int percentY = 0]) {
     final swipeHint = _buildSwipeHint(question, percentX, percentY);
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       // Key ile sarmak, swiper'ın kartları birbirinden net olarak ayırmasını sağlar. 
       key: ValueKey(question.id),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 20,
-            spreadRadius: 2,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           )
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(23),
         child: Stack(
           children: [
             LayoutBuilder(builder: (context, cardConstraints) {
@@ -726,8 +765,8 @@ class _ReviewPageState extends State<ReviewPage> {
                     SizedBox(
                       width: (cardConstraints.maxWidth * 0.4).clamp(200.0, 340.0),
                       // Sığmazsa alttan kırpılır; kaydırılamaz, kartın kaydırma hareketiyle çakışmasın
-                      child: ColoredBox(
-                        color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(border: Border(left: BorderSide(color: colorScheme.outlineVariant))),
                         child: SingleChildScrollView(
                           physics: const NeverScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(20),
@@ -748,19 +787,8 @@ class _ReviewPageState extends State<ReviewPage> {
                     child: SingleChildScrollView(
                       physics: const NeverScrollableScrollPhysics(),
                       child: Container(
-                        decoration: BoxDecoration(
-                          // Saydam başlangıç zemin renginin kendisi: Colors.transparent saydam siyahtır ve geçiş
-                          // ortada griye çalar
-                          gradient: LinearGradient(
-                            colors: [
-                              Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
-                              Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.9),
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ),
-                        ),
-                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: colorScheme.outlineVariant))),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                         child: _buildCardInfo(question),
                       ),
                     ),
@@ -775,7 +803,8 @@ class _ReviewPageState extends State<ReviewPage> {
     );
   }
 
-  /// Kartın fotoğraf alanı: etiket, kalem düğmesi ve açılan cevap fotoğrafın üstüne biner
+  /// Kartın fotoğraf alanı. Sorunun tamamı görünür (kırpılan şık ya da şekil soruyu çözülemez yapar);
+  /// kalem düğmesi ve açılan cevap üstüne biner
   Widget _buildCardPhoto(Question question) {
     return Stack(
       fit: StackFit.expand,
@@ -787,44 +816,13 @@ class _ReviewPageState extends State<ReviewPage> {
             tag: 'review_image_${question.id}',
             child: Image.file(
               File(question.imagePath),
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) => Center(
-                child: Icon(Icons.style, size: 64, color: Theme.of(context).colorScheme.secondary),
+                child: Icon(Icons.image_not_supported_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ),
         ),
-        // Kategori Etiketi
-        if (question.category?.trim().isNotEmpty == true)
-          Positioned(
-            top: 24,
-            left: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 3)),
-                ]
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.label_outline, size: 14, color: Theme.of(context).scaffoldBackgroundColor),
-                  const SizedBox(width: 4),
-                  Text(
-                    question.category!,
-                    style: TextStyle(
-                      fontSize: 12, 
-                      color: Theme.of(context).scaffoldBackgroundColor, 
-                      fontWeight: FontWeight.bold
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         // Soruyu kalemle çözmek için görüntüleyiciyi doğrudan çizim modunda açar
         Positioned(
           top: 16,
@@ -852,97 +850,89 @@ class _ReviewPageState extends State<ReviewPage> {
     );
   }
 
-  /// Ders, konu, tarih + cevap düğmesi ve not (dikey kartta fotoğrafın altında, yatayda yanında)
+  /// Ders, etiket, konu, tarih + cevap düğmesi ve not (dikey kartta fotoğrafın altında, yatayda yanında)
   Widget _buildCardInfo(Question question) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final category = question.category?.trim() ?? '';
+    final note = question.note?.trim() ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            // Hafif yeşil zemin: kart rengindeki etiket beyazdan kreme geçen şeritte kayboluyordu
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            question.subject, 
-            style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _buildTag(question.subject, background: colorScheme.primary.withValues(alpha: 0.1), foreground: colorScheme.primary),
+            if (category.isNotEmpty)
+              _buildTag(category, background: colorScheme.surfaceContainerHighest, foreground: colorScheme.onSurfaceVariant),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(
           question.topic,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: colorScheme.onSurface),
         ),
-        const SizedBox(height: 8),
-        // Tarih Zaman Damgası
         Row(
           children: [
-            Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65)),
-            const SizedBox(width: 4),
             // Dar kart / büyük yazı tipinde taşmasın
             Expanded(
               child: Text(
-                DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
+                '${DateFormat('dd.MM.yyyy').format(question.createdAt)} tarihinde eklendi',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
-                ),
+                style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
               ),
             ),
             _buildAnswerAction(question),
           ],
         ),
         // Kartta en fazla üç satır; dokununca notun tamamı açılır
-        if (question.note?.trim().isNotEmpty == true)
-          GestureDetector(
-            onTap: () => _showFullNote(question.note!.trim()),
-            child: Padding(
-            padding: const EdgeInsets.only(top: 12.0),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(8).copyWith(topLeft: Radius.zero, bottomLeft: Radius.zero),
-                border: Border(
-                  left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 4),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
-                ],
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.secondary, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      question.note!,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                        fontSize: 14,
-                        height: 1.4,
-                        fontStyle: FontStyle.italic,
+        if (note.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Material(
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _showFullNote(note),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.lightbulb_outline, color: colorScheme.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          note,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: colorScheme.onSurface, fontSize: 14, height: 1.4),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-          ),
       ],
+    );
+  }
+
+  Widget _buildTag(String text, {required Color background, required Color foreground}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: foreground),
+      ),
     );
   }
 }

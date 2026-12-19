@@ -71,6 +71,10 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
 
   static FocusService get instance => _instance;
 
+  /// Açılışta yarım kalan seansın işlenmesi bitince tamamlanır. Seri hesabı bunu bekler: gece biten
+  /// seans dünün etkinliği sayılsın (servise hiç dokunulmadıysa hazır sayılır).
+  static Future<void> sessionRestored = Future.value();
+
   /// Çalışan seansın kaydı (cihaza özgü, yedeğe girmez)
   static const String _snapshotPref = 'focus_active_session';
 
@@ -167,7 +171,7 @@ class FocusService extends ChangeNotifier with WidgetsBindingObserver {
   FocusService._internal() {
     _audioPlayer.setReleaseMode(ReleaseMode.loop);
     WidgetsBinding.instance.addObserver(this);
-    _restoreSession();
+    sessionRestored = _restoreSession();
   }
 
   void _playAmbientSound() async {

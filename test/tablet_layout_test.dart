@@ -13,6 +13,7 @@ import 'package:soru_takip_uygulamasi/providers/streak_provider.dart';
 import 'package:soru_takip_uygulamasi/providers/theme_provider.dart';
 import 'package:soru_takip_uygulamasi/screens/add_question/add_question_page.dart';
 import 'package:soru_takip_uygulamasi/screens/all_questions/all_questions_page.dart';
+import 'package:soru_takip_uygulamasi/screens/all_questions/pdf_reorder_page.dart';
 import 'package:soru_takip_uygulamasi/screens/exam/exam_builder_page.dart';
 import 'package:soru_takip_uygulamasi/screens/home/focus_page.dart';
 import 'package:soru_takip_uygulamasi/screens/home/home_page.dart';
@@ -20,6 +21,7 @@ import 'package:soru_takip_uygulamasi/screens/main_layout.dart';
 import 'package:soru_takip_uygulamasi/screens/onboarding/exam_selection_page.dart';
 import 'package:soru_takip_uygulamasi/screens/onboarding/onboarding_page.dart';
 import 'package:soru_takip_uygulamasi/screens/review/review_page.dart';
+import 'package:soru_takip_uygulamasi/screens/settings/settings_page.dart';
 import 'package:soru_takip_uygulamasi/screens/splash/zen_intro_page.dart';
 
 // Tablet (dikey/yatay), 7" tablet ve yatay telefon boyutları
@@ -126,11 +128,13 @@ void main() {
 
   group('geniş ve yatay ekranlarda taşma yok', () {
     final screens = <String, Widget Function()>{
-      'Kütüphanem': () => const MainLayout(),
-      'Odak': () => const MainLayout(initialIndex: 1),
-      'Ormanım': () => const MainLayout(initialIndex: 2),
-      'Ayarlar': () => const MainLayout(initialIndex: 3),
-      'Tüm Sorularım': () => const AllQuestionsPage(),
+      'Bugün': () => const MainLayout(),
+      'Kütüphane': () => const MainLayout(initialIndex: MainLayout.libraryTab),
+      'Odak': () => const MainLayout(initialIndex: MainLayout.focusTab),
+      'Ormanım': () => const MainLayout(initialIndex: MainLayout.forestTab),
+      'Ayarlar': () => const SettingsPage(),
+      'Soru Seç': () => const AllQuestionsPage(pickMode: true),
+      'Soru Sırası': () => PdfReorderPage(selectedQuestions: sampleQuestions()),
       'Tekrar': () => ReviewPage(questions: sampleQuestions()),
       'Yeni Soru': () => const AddQuestionPage(),
       'Deneme Oluştur': () => const ExamBuilderPage(),
@@ -169,7 +173,7 @@ void main() {
       await pumpApp(tester, const Size(390, 844), const MainLayout());
       await tester.tap(find.text('Odak'));
       await tester.pump();
-      // Görünmeyen sekmeler de kurulu (IndexedStack); bulucu onları da görsün
+      // Açılmış ama görünmeyen sekmeler de kurulu (IndexedStack); bulucu onları da görsün
       final focusPage = find.byType(FocusPage, skipOffstage: false);
       final homePage = find.byType(HomePage, skipOffstage: false);
       final focusState = tester.state(focusPage);
@@ -178,9 +182,64 @@ void main() {
       tester.view.physicalSize = phoneLandscape;
       await tester.pump();
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 1);
+      expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, MainLayout.focusTab);
       expect(identical(tester.state(focusPage), focusState), isTrue);
       expect(identical(tester.state(homePage), homeState), isTrue);
+    });
+  });
+
+  group('geri tuşu ve sekmeler', () {
+    testWidgets('sekme ilk açıldığında kurulur', (tester) async {
+      await pumpApp(tester, const Size(390, 844), const MainLayout());
+      expect(find.byType(AllQuestionsPage, skipOffstage: false), findsNothing);
+      await tester.tap(find.text('Kütüphane'));
+      await tester.pump();
+      expect(find.byType(AllQuestionsPage), findsOneWidget);
+    });
+
+    testWidgets('kütüphanede önce seçimi kapatır, sonra Bugün\'e döner, oradan çıkışı sorar', (tester) async {
+      await pumpApp(tester, const Size(390, 844), const MainLayout());
+      await tester.tap(find.text('Kütüphane'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seç'));
+      await tester.pump();
+      expect(find.text('0 Soru Seçildi'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('0 Soru Seçildi'), findsNothing);
+      expect(find.byType(AllQuestionsPage), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AllQuestionsPage), findsNothing); // artık görünmüyor
+      expect(find.byType(HomePage), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Uygulamadan çıkılsın mı?'), findsOneWidget);
+    });
+
+    testWidgets('odakta açık karalama kâğıdını kapatır, sekmede kalır', (tester) async {
+      await pumpApp(tester, const Size(390, 844), const MainLayout(initialIndex: MainLayout.focusTab));
+      await tester.tap(find.byTooltip('Karalama kağıdı'));
+      await tester.pump();
+      expect(find.text('Temizle'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Temizle'), findsNothing);
+      expect(find.byType(FocusPage), findsOneWidget);
+    });
+
+    testWidgets('Ayarlar Bugün ve Ormanım üst çubuğundan açılır', (tester) async {
+      for (final tab in [MainLayout.todayTab, MainLayout.forestTab]) {
+        await pumpApp(tester, const Size(390, 844), MainLayout(key: ValueKey(tab), initialIndex: tab));
+        await tester.tap(find.byTooltip('Ayarlar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsPage), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
     });
   });
 
@@ -192,7 +251,7 @@ void main() {
     expect(find.byTooltip('Soru ekle'), findsOneWidget);
   });
 
-  group('Tüm Sorularım ızgarası', () {
+  group('Kütüphane ızgarası', () {
     // Sırayla eklenen sorular: aynı satırdaysa üst kenarları aynı hizada
     bool sameRow(WidgetTester tester, String a, String b) =>
         tester.getTopLeft(find.text(a).first).dy == tester.getTopLeft(find.text(b).first).dy;
@@ -345,18 +404,6 @@ void main() {
     }
 
     for (final dark in [false, true]) {
-      testWidgets('seri bildirimi ${dark ? 'koyu' : 'açık'} temada okunur', (tester) async {
-        final now = DateTime.now();
-        await pumpApp(tester, const Size(390, 844), const HomePage(), dark: dark, prefs: {
-          'lastLoginDate': DateTime(now.year, now.month, now.day - 1).toIso8601String(),
-          'currentStreak': 2,
-        });
-        await tester.pump(const Duration(milliseconds: 500));
-        final message = find.text('Serin 3 güne ulaştı.');
-        expect(message, findsOneWidget);
-        expect(snackBarContrast(tester, message), greaterThanOrEqualTo(4.5));
-      });
-
       testWidgets('silme bildirimi ve "Geri al" ${dark ? 'koyu' : 'açık'} temada okunur', (tester) async {
         await pumpApp(tester, const Size(390, 844), const AllQuestionsPage(),
             dark: dark, questionProvider: _NoHardDeleteProvider());

@@ -30,7 +30,8 @@ void main() {
 
       // Taşma olsaydı Flutter burada bir hata (exception) raporlardı
       expect(tester.takeException(), isNull);
-      expect(find.text('Odaklanmaya başla'), findsOneWidget);
+      // Başlat düğmesi kaydırmadan görünür
+      expect(tester.getRect(find.text('Odaklanmaya başla')).bottom, lessThanOrEqualTo(size.height));
     });
   }
 }

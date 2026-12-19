@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants.dart';
+import '../../core/app_colors.dart';
 import '../../core/responsive.dart';
+import '../../core/tab_back_handler.dart';
 import '../../providers/question_provider.dart';
 import '../../services/focus_service.dart';
 import '../../services/notification_service.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/scratchpad_overlay.dart';
 import '../../widgets/hold_to_confirm_button.dart';
 
@@ -19,7 +21,7 @@ class FocusPage extends StatefulWidget {
   State<FocusPage> createState() => _FocusPageState();
 }
 
-class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver implements TabBackHandler {
   late AnimationController _breatheController;
   late Animation<double> _breatheAnimation;
   bool _isBreathing = false;
@@ -47,6 +49,14 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     _breatheController.dispose();
     _confettiController.dispose();
     super.dispose();
+  }
+
+  // Geri tuşu önce açık karalama kâğıdını kapatır
+  @override
+  bool handleBack() {
+    if (!isScratchpadActive) return false;
+    setState(() => isScratchpadActive = false);
+    return true;
   }
 
   // Seans başarıyla bitti: kısa bir kutlama (ağaç ormana eklendi)
@@ -102,9 +112,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
   }
 
   Color _getTreeColor(FocusService focusService, BuildContext context) {
-    if (focusService.isFailed) return Colors.grey.shade500;
-    if (focusService.isCompleted) return Theme.of(context).colorScheme.primary;
-    return Theme.of(context).colorScheme.primary; 
+    final colorScheme = Theme.of(context).colorScheme;
+    return focusService.isFailed ? colorScheme.outline : colorScheme.primary;
   }
 
   void _showSubjectPicker(BuildContext context, FocusService focusService) {
@@ -176,10 +185,15 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     );
   }
 
-  /// Dikeyde tek sütun; yatay ekranda halka ve süre solda, ayarlar ve düğme sağda (yatay telefonda
-  /// tek sütunda başlat düğmesi ekranın altında kalıyordu). Sığarsa ortada durur, sığmazsa kayar.
+  /// Dikeyde tek sütun; yatay ekranda halka ve süre solda, ayarlar ve düğme sağda. Sığarsa ortada
+  /// durur, sığmazsa kayar; [actions] (başlat, pes et) kaydırılan alanın dışında, hep görünür.
   /// Tablette kontroller ekran boyu uzamasın diye sınırlı genişlikte.
-  Widget _buildResponsiveBody({Widget? breathing, required List<Widget> timerPart, required List<Widget> controls}) {
+  Widget _buildResponsiveBody({
+    Widget? breathing,
+    required List<Widget> timerPart,
+    required List<Widget> controls,
+    required List<Widget> actions,
+  }) {
     Widget column(List<Widget> children, BoxConstraints area) => SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: ConstrainedBox(
@@ -192,6 +206,15 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
             ),
           ),
         );
+    Widget withActions(List<Widget> children) => Column(
+          children: [
+            Expanded(child: LayoutBuilder(builder: (context, area) => column(children, area))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
+          ],
+        );
     // Yan gezinme çubuğu varken alt çubuk yok: sistem çubuğu ve çentik payı burada bırakılır
     return SafeArea(
       top: false,
@@ -201,14 +224,21 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
           return Row(
             children: [
               Expanded(child: LayoutBuilder(builder: (context, area) => column(timerPart, area))),
-              Expanded(child: LayoutBuilder(builder: (context, area) => column(controls, area))),
+              Expanded(child: withActions(controls)),
             ],
           );
         }
-        return column([...timerPart, ...controls], constraints);
+        return withActions([...timerPart, ...controls]);
       }),
     );
   }
+
+  // Sayfanın ana düğmesi; molada mola renginde
+  ButtonStyle _actionStyle(Color color) => FilledButton.styleFrom(
+        backgroundColor: color,
+        minimumSize: const Size(220, 52),
+        textStyle: const TextStyle(fontFamily: 'Quicksand', fontSize: 16, fontWeight: FontWeight.bold),
+      );
 
   Widget _buildSoundChipsRow(BuildContext context, FocusService focusService) {
     // Ortam sesleri: emoji yerine ikon
@@ -223,44 +253,16 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     };
     // Kaynaklar ve lisanslar: assets/SES_KAYNAKLARI.md (yeni ses eklerken oraya da yaz)
 
-    final chips = sounds.entries.map((entry) {
-          final isSelected = focusService.selectedSound == entry.key;
-          final primaryColor = Theme.of(context).colorScheme.primary; 
-          final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
-          final onPrimaryColor = Theme.of(context).colorScheme.onPrimary;
-
-          return InkWell(
-              onTap: () {
-                focusService.setSelectedSound(entry.key);
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected ? primaryColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected ? primaryColor : onSurfaceColor.withValues(alpha: 0.5),
-                    width: 1.5,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(entry.value.$2, size: 18, color: isSelected ? onPrimaryColor : onSurfaceColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      entry.value.$1,
-                      style: TextStyle(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? onPrimaryColor : onSurfaceColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          );
-        }).toList();
+    final colorScheme = Theme.of(context).colorScheme;
+    final chips = [
+      for (final MapEntry(key: id, value: (label, icon)) in sounds.entries)
+        ChoiceChip(
+          avatar: Icon(icon, size: 18, color: focusService.selectedSound == id ? colorScheme.onPrimary : colorScheme.onSurfaceVariant),
+          label: Text(label),
+          selected: focusService.selectedSound == id,
+          onSelected: (_) => focusService.setSelectedSound(id),
+        ),
+    ];
 
     // Tablette hepsi görünsün diye satıra sarılır; telefonda yana kayar (dikey yer dar)
     if (MediaQuery.sizeOf(context).shortestSide >= kMediumWidth) {
@@ -291,56 +293,24 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
         
         // --- KATI MOD (PENALTY) ARAYÜZÜ ---
         if (focusService.hasFailedFocus) {
-          // Zemin her iki temada da koyu: durum çubuğu simgeleri açık renk olsun
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: const SystemUiOverlayStyle(
-              statusBarColor: Colors.transparent,
-              statusBarIconBrightness: Brightness.light,
-              statusBarBrightness: Brightness.dark,
-            ),
-            child: Scaffold(
-              backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFF2A2E2A),
-              body: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.heart_broken, size: 100, color: Colors.grey),
-                      const SizedBox(height: 24),
-                      const Text(
-                        "Seans yarıda kaldı",
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        "Uygulamadan 10 saniyeden uzun süre ayrıldığın için seans sona erdi. Hazır olduğunda yeniden başlayabilirsin.",
-                        style: TextStyle(fontSize: 16, color: Colors.white70),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 48),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1A3626), // Koyu Orman Yeşili
-                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                        ),
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          focusService.resetPenalty();
-                          focusService.resetTimer();
-                        },
-                        child: const Text("Yeniden başla", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ),
-                ),
+          return Scaffold(
+            appBar: AppBar(title: const Text('Odak')),
+            body: EmptyState(
+              icon: Icons.timer_off_outlined,
+              title: 'Seans yarıda kaldı',
+              body: 'Uygulamadan 10 saniyeden uzun süre ayrıldığın için seans sona erdi. Hazır olduğunda yeniden başlayabilirsin.',
+              action: FilledButton(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  focusService.resetPenalty();
+                  focusService.resetTimer();
+                },
+                child: const Text('Yeniden başla'),
               ),
             ),
           );
         }
-        
+
         // --- Mola Renkleri: uygulamanın yeşil ailesinin serin/ferah tonları (ayrı bir mavi palete geçmez) ---
         final Color bgColor = focusService.isBreakTime
             ? (isDark ? const Color(0xFF12291F) : const Color(0xFFEDF3EC)) // Serin gece yeşili / Açık adaçayı
@@ -355,13 +325,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
         return Scaffold(
           backgroundColor: bgColor,
           appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: IconThemeData(color: textColor),
-            title: Text(
-              focusService.isBreakTime ? 'Mola' : 'Odak', 
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold)
-            ),
+            title: Text(focusService.isBreakTime ? 'Mola' : 'Odak'),
             actions: [
               IconButton(
                 icon: const Icon(Icons.note_alt_outlined), // boş hesap kâğıdı; soru üzerine çizim "draw" simgesini kullanır
@@ -402,7 +366,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         "Derin bir nefes al.\nSeans birazdan başlıyor.",
                         style: TextStyle(
                           fontSize: 18,
-                          fontStyle: FontStyle.italic,
+                          height: 1.4,
                           color: textColor,
                         ),
                         textAlign: TextAlign.center,
@@ -410,7 +374,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                       const SizedBox(height: 24),
                       TextButton(
                         onPressed: () => _finishBreathing(focusService),
-                        child: Text('Atla', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
+                        child: const Text('Atla'),
                       ),
                     ],
                   )
@@ -445,7 +409,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                             : (defaultTargetPlatform == TargetPlatform.android
                                 ? 'Ekranı kilitleyebilirsin. Başka uygulamaya geçersen seans 10 saniye sonra sona erer.'
                                 : 'Uygulamadan ayrılırsan seans 10 saniye sonra sona erer.'),
-                        style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: textColor),
+                        style: TextStyle(fontSize: 14, height: 1.4, color: textColor),
                         textAlign: TextAlign.center,
                       ),
                     )
@@ -490,7 +454,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                                     value: value,
                                     strokeWidth: 6,
                                     strokeCap: StrokeCap.round,
-                                    color: focusService.isFailed ? Colors.grey.shade500 : primaryColor,
+                                    color: focusService.isFailed ? Theme.of(context).colorScheme.outline : primaryColor,
                                     backgroundColor: primaryColor.withValues(alpha: 0.12),
                                   ),
                                 ),
@@ -566,28 +530,22 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                 // Müzik / Ses Seçim Yatay Çubuğu
                 _buildSoundChipsRow(context, focusService),
                 
-                SizedBox(height: short ? 16 : 32),
+                SizedBox(height: short ? 12 : 20),
 
                 if (!focusService.isRunning && !focusService.isBreakTime)
                   Padding(
-                    padding: EdgeInsets.only(bottom: short ? 8 : 16),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Column(
                       children: [
                         ActionChip(
-                          backgroundColor: focusService.selectedSubject != null ? primaryColor : Colors.transparent,
-                          side: BorderSide(color: textColor.withValues(alpha: 0.5)),
+                          backgroundColor: focusService.selectedSubject != null ? primaryColor : null,
                           label: Text(
-                            focusService.selectedSubject == null
-                                ? 'Ders seç'
-                                : 'Ders: ${focusService.selectedSubject}',
-                            style: TextStyle(
-                              color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            focusService.selectedSubject == null ? 'Ders seç' : 'Ders: ${focusService.selectedSubject}',
+                            style: focusService.selectedSubject != null ? TextStyle(color: Theme.of(context).colorScheme.onPrimary) : null,
                           ),
                           avatar: Icon(
                             Icons.label_outline,
-                            color: focusService.selectedSubject != null ? (isDark ? Colors.black : Colors.white) : textColor
+                            color: focusService.selectedSubject != null ? Theme.of(context).colorScheme.onPrimary : textColor,
                           ),
                           onPressed: () => _showSubjectPicker(context, focusService),
                         ),
@@ -598,15 +556,17 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                             child: Text(
                               "Ders seçersen odak süren Ormanım'da derslere göre görünür.",
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12, color: textColor.withValues(alpha: 0.7)),
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ),
                       ],
                     ),
                   ),
 
+                ],
+                actions: [
                 if (!focusService.isRunning)
-                  ElevatedButton.icon(
+                  FilledButton.icon(
                     onPressed: () async {
                       HapticFeedback.lightImpact();
                       // Kilit ekranındaki sayaç için bildirim izni: henüz sorulmadıysa bir kez, sayaç
@@ -622,37 +582,21 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     },
                     icon: Icon(focusService.isBreakTime ? Icons.free_breakfast : Icons.play_arrow),
                     label: Text(
-                      focusService.isBreakTime 
-                          ? 'Molayı başlat' 
-                          : (focusService.isFailed || focusService.isCompleted ? 'Yeniden başla' : 'Odaklanmaya başla'), 
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
+                      focusService.isBreakTime
+                          ? 'Molayı başlat'
+                          : (focusService.isFailed || focusService.isCompleted ? 'Yeniden başla' : 'Odaklanmaya başla'),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,  
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      elevation: 5,
-                    ),
+                    style: _actionStyle(primaryColor),
                   )
                 else if (focusService.isBreakTime)
-                  ElevatedButton.icon(
+                  FilledButton.icon(
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       focusService.stopTimer(); // Mola erken bitirilir; fidan kurumaz
                     },
                     icon: const Icon(Icons.skip_next),
-                    label: const Text('Molayı bitir', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                    ),
+                    label: const Text('Molayı bitir'),
+                    style: _actionStyle(primaryColor),
                   )
                 else
                   // Seriyi ve fidanı kaybettiren işlem: yanlışlıkla basılmasın diye basılı tutarak onay
@@ -666,13 +610,13 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                   ),
                 if (!focusService.isRunning && focusService.isBreakTime)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: 4),
                     child: TextButton(
                       onPressed: () {
                         HapticFeedback.selectionClick();
                         focusService.skipBreak();
                       },
-                      child: Text('Molayı atla', style: TextStyle(color: textColor.withValues(alpha: 0.75))),
+                      child: const Text('Molayı atla'),
                     ),
                   ),
                 ],
@@ -684,7 +628,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
               confettiController: _confettiController,
               blastDirectionality: BlastDirectionality.explosive,
               shouldLoop: false,
-              colors: [primaryColor, Theme.of(context).colorScheme.secondary, AppConstants.easyColor, Colors.amber],
+              colors: [primaryColor, Theme.of(context).colorScheme.secondary, AppColors.of(context).easy, AppColors.of(context).streak],
             ),
           ),
 

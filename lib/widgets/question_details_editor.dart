@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import '../core/constants.dart';
+import '../core/turkish_text.dart';
 import '../models/question_model.dart';
 import '../providers/question_provider.dart';
-
-/// Türkçe büyük/küçük harf farkı aramayı bölmesin ("Işık" = "ışık")
-String _normalize(String text) => text.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
 
 /// Soru bilgilerini (ders, konu, not, etiket) düzenleyen alt pencere. Kaydedilirse güncel soruyu,
 /// vazgeçilirse null döner. Sınırlar soru ekleme ekranıyla aynı (konu 50, not 300, etiket 30).
@@ -175,8 +173,8 @@ class _QuestionDetailsSheetState extends State<_QuestionDetailsSheet> {
       initialValue: TextEditingValue(text: initial),
       optionsBuilder: (value) {
         if (value.text.isEmpty) return const Iterable<String>.empty();
-        final query = _normalize(value.text);
-        return options().where((o) => _normalize(o).contains(query) && o != value.text);
+        final query = searchKey(value.text);
+        return options().where((o) => searchKey(o).contains(query) && o != value.text);
       },
       onSelected: onChanged,
       fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) => TextField(

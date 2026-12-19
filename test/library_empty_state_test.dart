@@ -58,9 +58,18 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Tekrar dene'), findsOneWidget);
     expect(find.text('İlk sorunu ekle'), findsNothing);
+
+    // Kütüphane sekmesi de "henüz soru yok" demez
+    await tester.pumpWidget(MultiProvider(
+      providers: [ChangeNotifierProvider.value(value: provider)],
+      child: const MaterialApp(home: AllQuestionsPage()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Tekrar dene'), findsOneWidget);
+    expect(find.text('Henüz soru yok'), findsNothing);
   });
 
-  testWidgets('boş kütüphanede Tüm Sorular sayfası ilk soruya yönlendirir', (tester) async {
+  testWidgets('boş kütüphanede Kütüphane sekmesi ilk soruya yönlendirir', (tester) async {
     await tester.pumpWidget(wrap(const AllQuestionsPage()));
     await tester.pumpAndSettle();
 

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
 import '../../core/responsive.dart';
 import '../../providers/question_provider.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/exam_date_picker.dart';
 import '../main_layout.dart';
 
@@ -13,8 +14,13 @@ class ExamSelectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final exams = AppConstants.examSubjects.keys.toList();
+    final colorScheme = Theme.of(context).colorScheme;
+    final current = context.watch<QuestionProvider>().selectedExam;
+    // Ayarlar'dan açıldıysa geri dönülebilir; ilk kurulumda seçim zorunlu
+    final canGoBack = Navigator.canPop(context);
 
     return Scaffold(
+      appBar: canGoBack ? AppBar(title: const Text('Hedef Sınav')) : null,
       body: SafeArea(
         // Başlık ve seçenekler birlikte kayar (yatay telefonda sabit başlık seçeneklere yer bırakmıyordu);
         // tablette ortada, okunaklı genişlikte
@@ -24,7 +30,7 @@ class ExamSelectionPage extends StatelessWidget {
           return CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: inset.copyWith(top: short ? 16 : 72),
+                padding: inset.copyWith(top: short || canGoBack ? 16 : 72),
                 sliver: SliverToBoxAdapter(
                   child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,10 +53,10 @@ class ExamSelectionPage extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
-              SizedBox(height: short ? 24 : 48),
+              SizedBox(height: short ? 24 : 40),
             ],
                   ),
                 ),
@@ -68,59 +74,44 @@ class ExamSelectionPage extends StatelessWidget {
                   itemCount: exams.length,
                   itemBuilder: (context, index) {
                     final exam = exams[index];
-                    final radius = BorderRadius.circular(AppConstants.borderRadiusMd);
-                    // Gölge dış kutuda, zemin Material'da: renkli bir kutu dokunma dalgasını örtüyordu
-                    return Container(
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Theme.of(context).cardColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: radius,
-                          side: BorderSide(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                      onTap: () async {
-                        final provider = context.read<QuestionProvider>();
-                        await provider.saveUserExam(exam);
-                        // "Diğer"in resmi tarihi yok: geri sayım için tarih sorulur (atlanabilir, Ayarlar'dan da seçilir)
-                        if (exam == 'Diğer' && provider.customExamDate == null && context.mounted) {
-                          await pickCustomExamDate(context, cancelText: 'Şimdi değil');
-                        }
-                        if (context.mounted) {
-                          if (Navigator.canPop(context)) {
-                            Navigator.pop(context); // Zaten uygulamanın içinden çağrıldıysa sadece kapat
-                          } else {
-                            final prefs = await SharedPreferences.getInstance();
-                            await prefs.setBool('isFirstTime', false);
-                            if (context.mounted) {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(builder: (_) => const MainLayout()),
-                              );
+                    final selected = exam == current;
+                    return Semantics(
+                      selected: selected,
+                      button: true,
+                      child: AppCard(
+                        padding: EdgeInsets.zero,
+                        color: selected ? colorScheme.primary : null,
+                        onTap: () async {
+                          final provider = context.read<QuestionProvider>();
+                          await provider.saveUserExam(exam);
+                          // "Diğer"in resmi tarihi yok: geri sayım için tarih sorulur (atlanabilir, Ayarlar'dan da seçilir)
+                          if (exam == 'Diğer' && provider.customExamDate == null && context.mounted) {
+                            await pickCustomExamDate(context, cancelText: 'Şimdi değil');
+                          }
+                          if (context.mounted) {
+                            if (Navigator.canPop(context)) {
+                              Navigator.pop(context); // Zaten uygulamanın içinden çağrıldıysa sadece kapat
+                            } else {
+                              final prefs = await SharedPreferences.getInstance();
+                              await prefs.setBool('isFirstTime', false);
+                              if (context.mounted) {
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const MainLayout()),
+                                );
+                              }
                             }
                           }
-                        }
-                      },
-                      child: Center(
-                        child: Text(
-                          exam,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
+                        },
+                        child: Center(
+                          child: Text(
+                            exam,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: selected ? colorScheme.onPrimary : colorScheme.primary,
+                            ),
                           ),
-                        ),
-                      ),
                         ),
                       ),
                     );

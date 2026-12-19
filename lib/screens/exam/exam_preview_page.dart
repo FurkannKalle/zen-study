@@ -75,7 +75,7 @@ class _ExamPreviewPageState extends State<ExamPreviewPage> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
               '${widget.questionCount} soru · Önizleme',
-              style: TextStyle(fontSize: 13, color: colorScheme.onSurface.withValues(alpha: 0.7)),
+              style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
             ),
           ),
         ),
@@ -112,24 +112,16 @@ class _ExamPreviewPageState extends State<ExamPreviewPage> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _print,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
                   icon: const Icon(Icons.print_outlined),
-                  label: const Text('Yazdır', style: TextStyle(fontWeight: FontWeight.bold)),
+                  label: const Text('Yazdır'),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _share,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
                   icon: const Icon(Icons.share_outlined),
-                  label: const Text('Paylaş', style: TextStyle(fontWeight: FontWeight.bold)),
+                  label: const Text('Paylaş'),
                 ),
               ),
             ],

@@ -19,7 +19,6 @@ class AnswerChoicePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -28,17 +27,7 @@ class AnswerChoicePicker extends StatelessWidget {
           ChoiceChip(
             label: Text(choice),
             selected: value == choice,
-            showCheckmark: false,
             onSelected: (_) => onChanged(value == choice ? null : choice),
-            labelStyle: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: value == choice ? colorScheme.onPrimary : colorScheme.onSurface,
-            ),
-            selectedColor: colorScheme.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: value == choice ? colorScheme.primary : colorScheme.secondary.withValues(alpha: 0.5)),
-            ),
           ),
       ],
     );

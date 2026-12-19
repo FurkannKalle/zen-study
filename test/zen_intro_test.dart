@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:soru_takip_uygulamasi/core/constants.dart';
 import 'package:soru_takip_uygulamasi/providers/question_provider.dart';
+import 'package:soru_takip_uygulamasi/models/question_model.dart';
+import 'package:soru_takip_uygulamasi/providers/streak_provider.dart';
+import 'package:soru_takip_uygulamasi/screens/review/review_page.dart';
 import 'package:soru_takip_uygulamasi/screens/splash/zen_intro_page.dart';
 
 void main() {
@@ -30,10 +33,11 @@ void main() {
       expect(greetingFor(DateTime(2026, 1, 1, 2)), contains('İyi geceler'));
     });
 
-    test('seri yalnızca dün ya da bugün giriş yapıldıysa gösterilir', () {
+    test('seri: bekleyen tekrar yoksa arada geçen günler bozmaz, varsa sıfırlar', () {
       expect(readableStreak(5, '2026-10-14T00:00:00.000', now), 5);
-      expect(readableStreak(5, '2026-10-13T00:00:00.000', now), 5);
-      expect(readableStreak(5, '2026-10-11T00:00:00.000', now), 0);
+      expect(readableStreak(5, '2026-10-11T00:00:00.000', now), 5);
+      expect(readableStreak(5, '2026-10-11T00:00:00.000', now, earliestDue: DateTime(2026, 10, 10)), 0);
+      expect(readableStreak(5, '2026-10-11T00:00:00.000', now, earliestDue: DateTime(2026, 10, 14)), 5);
       expect(readableStreak(5, null, now), 0);
       expect(readableStreak(5, 'bozuk', now), 0);
     });
@@ -92,6 +96,37 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('YKS sınavına'), findsOneWidget);
       expect(find.text('Serin 12 gün'), findsOneWidget);
+    });
+
+    testWidgets('bekleyen tekrar varsa ana düğme doğrudan tekrarı açar, geri dönünce ana ekran', (tester) async {
+      final due = [
+        Question(
+          id: 1,
+          imagePath: '/yok/soru.jpg',
+          subject: 'Fizik',
+          topic: 'Optik',
+          exam: 'YKS',
+          nextReviewDate: DateTime.now().toIso8601String(),
+          createdAt: DateTime(2026, 10, 1),
+        ),
+      ];
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => QuestionProvider()..setQuestionsForTest(all: due, due: due, loaded: true)),
+          ChangeNotifierProvider(create: (_) => StreakProvider()),
+        ],
+        child: const MaterialApp(home: ZenIntroPage(showDailyWelcome: true, next: Scaffold(body: Text('ANA EKRAN')))),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Bugün 1 tekrar var'), findsOneWidget);
+      expect(find.text('Ana sayfaya geç'), findsOneWidget);
+
+      await tester.tap(find.text('Tekrara başla'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewPage), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('ANA EKRAN'), findsOneWidget);
     });
 
     testWidgets('günün ilk açılışında karşılama gösterir, "Başla" ile geçer ve günü kaydeder', (tester) async {

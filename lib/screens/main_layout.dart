@@ -2,34 +2,48 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:provider/provider.dart';
 import '../core/responsive.dart';
+import '../core/tab_back_handler.dart';
+import '../providers/question_provider.dart';
 import '../services/notification_service.dart';
+import 'all_questions/all_questions_page.dart';
 import 'home/home_page.dart';
 import 'home/focus_page.dart';
 import 'home/stats_page.dart';
-import 'settings/settings_page.dart';
 
 class MainLayout extends StatefulWidget {
+  static const int todayTab = 0;
+  static const int libraryTab = 1;
+  static const int focusTab = 2;
+  static const int forestTab = 3;
+
   final int initialIndex;
-  const MainLayout({super.key, this.initialIndex = 0});
+  const MainLayout({super.key, this.initialIndex = todayTab});
 
   @override
   State<MainLayout> createState() => _MainLayoutState();
 }
 
-class _MainLayoutState extends State<MainLayout> {
+class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
   late int _selectedIndex;
+  // Sekmeler ilk açıldığında kurulur (açılışta kütüphanenin küçük resimleri boşuna çözülmesin),
+  // sonra durumları korunur
+  late final Set<int> _visited;
   StreamSubscription<Uri?>? _widgetClicks;
   StreamSubscription<void>? _focusNotificationTaps;
+  DateTime _today = DateUtils.dateOnly(DateTime.now());
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
-    // Kilit ekranındaki odak sayacına / "Seans tamamlandı" bildirimine dokunulunca da Zen Odak açılsın
-    _focusNotificationTaps = NotificationService.instance.focusTaps.listen((_) => _openFocusTab());
-    // Uygulama zaten açıkken (arka planda) ana ekran widget'ına dokunulursa da Zen Odak açılsın.
-    // Soğuk açılış main.dart'taki initiallyLaunchedFromHomeWidget ile ele alınıyor.
+    _visited = {_selectedIndex, MainLayout.todayTab};
+    WidgetsBinding.instance.addObserver(this);
+    // Kilit ekranındaki odak sayacına / "Seans tamamlandı" bildirimine dokunulunca da Odak açılsın
+    _focusNotificationTaps = NotificationService.instance.focusTaps.listen((_) => _openTab(MainLayout.focusTab));
+    // Uygulama zaten açıkken (arka planda) ana ekran widget'ına dokunulursa. Soğuk açılış
+    // main.dart'taki initiallyLaunchedFromHomeWidget ile ele alınıyor.
     try {
       _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetClicked, onError: (_) {});
     } catch (_) {
@@ -39,95 +53,112 @@ class _MainLayoutState extends State<MainLayout> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _widgetClicks?.cancel();
     _focusNotificationTaps?.cancel();
     super.dispose();
   }
 
-  void _onWidgetClicked(Uri? uri) {
-    if (uri?.toString() != 'zen://focus') return;
-    _openFocusTab();
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Uygulama geceyi açık geçirdiyse "Bugün" dünün listesinde kalmasın; seri de yeni güne göre hesaplansın
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (today == _today) return;
+    _today = today;
+    final provider = context.read<QuestionProvider>();
+    provider.loadDueQuestions();
+    provider.loadAllQuestions();
   }
 
-  void _openFocusTab() {
+  void _onWidgetClicked(Uri? uri) {
+    // Widget bekleyen tekrarları ve seriyi gösterir: Bugün'e götürür. zen://focus, uygulama
+    // güncellenip widget henüz yenilenmediyse gelir.
+    switch (uri?.toString()) {
+      case 'zen://today':
+        _openTab(MainLayout.todayTab);
+      case 'zen://focus':
+        _openTab(MainLayout.focusTab);
+    }
+  }
+
+  void _openTab(int index) {
     if (!mounted) return;
     // Üstte açık bir sayfa (ör. soru ekleme) varsa önce ana düzene dön
     Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() => _selectedIndex = 1);
+    _selectTab(index);
   }
 
-  final List<Widget> _pages = const [
-    HomePage(),
-    FocusPage(),
-    StatsPage(),
-    SettingsPage(),
-  ];
-
-  // Alt çubuk ve yan çubuk aynı sekmeleri gösterir
-  static const List<({IconData icon, IconData selectedIcon, String label})> _tabs = [
+  static final List<({IconData icon, IconData selectedIcon, String label})> _tabs = [
+    (icon: Icons.today_outlined, selectedIcon: Icons.today, label: 'Bugün'),
     (icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book, label: 'Kütüphane'),
-    (icon: Icons.spa_outlined, selectedIcon: Icons.spa, label: 'Odak'),
+    (icon: Icons.timer_outlined, selectedIcon: Icons.timer, label: 'Odak'),
     (icon: Icons.forest_outlined, selectedIcon: Icons.forest, label: 'Ormanım'),
-    (icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: 'Ayarlar'),
   ];
 
-  void _selectTab(int index) => setState(() => _selectedIndex = index);
+  final List<GlobalKey> _pageKeys = List.generate(4, (_) => GlobalKey());
+  late final List<Widget> _pages = [
+    HomePage(key: _pageKeys[MainLayout.todayTab]),
+    AllQuestionsPage(key: _pageKeys[MainLayout.libraryTab]),
+    FocusPage(key: _pageKeys[MainLayout.focusTab]),
+    StatsPage(key: _pageKeys[MainLayout.forestTab]),
+  ];
+
+  void _selectTab(int index) => setState(() {
+        _selectedIndex = index;
+        _visited.add(index);
+      });
 
   final GlobalKey _pagesKey = GlobalKey();
 
   Future<void> _showExitDialog(BuildContext context) async {
-    await showDialog(
+    final exit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        title: Text(
-          "Çıkış",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        content: const Text(
-          "Uygulamadan çıkmak istiyor musun?",
-          style: TextStyle(fontSize: 16),
-        ),
+        title: const Text('Uygulamadan çıkılsın mı?'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text("Vazgeç"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            ),
-            onPressed: () {
-              SystemNavigator.pop();
-            },
-            child: const Text("Çık"),
-          ),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Vazgeç')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Çık')),
         ],
       ),
     );
+    if (exit == true) SystemNavigator.pop();
+  }
+
+  void _onBack(BuildContext context) {
+    // Önce sekmenin içindeki durum (seçim modu, karalama kağıdı) kapanır
+    final page = _pageKeys[_selectedIndex].currentState;
+    if (page is TabBackHandler && (page as TabBackHandler).handleBack()) return;
+    // Başka sekmedeyken geri tuşu önce Bugün'e döner; çıkış yalnızca oradan sorulur
+    if (_selectedIndex != MainLayout.todayTab) {
+      _selectTab(MainLayout.todayTab);
+      return;
+    }
+    _showExitDialog(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        // Başka sekmedeyken geri tuşu önce Kütüphane'ye döner; çıkış yalnızca oradan sorulur
-        if (_selectedIndex != 0) {
-          setState(() => _selectedIndex = 0);
-          return;
-        }
-        await _showExitDialog(context);
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onBack(context);
       },
       child: Builder(builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
         // Anahtar: ekran dönüp çubuk alttan yana geçince sekmeler yeniden kurulmasın (durumları korunur)
-        final pages = IndexedStack(key: _pagesKey, index: _selectedIndex, children: _pages);
+        final pages = IndexedStack(
+          key: _pagesKey,
+          index: _selectedIndex,
+          children: [
+            for (var i = 0; i < _pages.length; i++)
+              // Görünmeyen sekmede animasyon durur: hedef kutlaması sekme açılınca oynasın
+              TickerMode(
+                enabled: i == _selectedIndex,
+                child: _visited.contains(i) ? _pages[i] : const SizedBox.shrink(),
+              ),
+          ],
+        );
         // Yatay telefon ve tablette sekmeler solda: alt çubuk zaten kısa olan yüksekliği yemesin
         final useRail = isWideLandscape(MediaQuery.sizeOf(context));
         return Scaffold(
@@ -140,7 +171,7 @@ class _MainLayoutState extends State<MainLayout> {
                       labelType: NavigationRailLabelType.all,
                       groupAlignment: 0, // dikeyde ortada: yatay telefonda başparmağa yakın
                       backgroundColor: colorScheme.surface,
-                      indicatorColor: colorScheme.primary.withValues(alpha: 0.2),
+                      indicatorColor: colorScheme.secondaryContainer,
                       destinations: [
                         for (final tab in _tabs)
                           NavigationRailDestination(
@@ -150,7 +181,7 @@ class _MainLayoutState extends State<MainLayout> {
                           ),
                       ],
                     ),
-                    VerticalDivider(width: 1, thickness: 1, color: colorScheme.onSurface.withValues(alpha: 0.08)),
+                    VerticalDivider(width: 1, thickness: 1, color: colorScheme.outlineVariant),
                     // Çentik / sistem çubuğu payını soldaki çubuk karşıladı; sayfalar bir daha eklemesin
                     Expanded(child: MediaQuery.removePadding(context: context, removeLeft: true, child: pages)),
                   ],
@@ -162,7 +193,7 @@ class _MainLayoutState extends State<MainLayout> {
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: _selectTab,
                   backgroundColor: colorScheme.surface,
-                  indicatorColor: colorScheme.primary.withValues(alpha: 0.2),
+                  indicatorColor: colorScheme.secondaryContainer,
                   destinations: [
                     for (final tab in _tabs)
                       NavigationDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selectedIcon), label: tab.label),

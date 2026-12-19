@@ -84,6 +84,21 @@ class QuestionProvider with ChangeNotifier {
   /// Soru listesi en az bir kez veritabanından tam okundu mu
   bool _hasLoadedAll = false;
 
+  /// Başarılı tam okuma sayısı. Ana sayfa her yeni okumada seriyi güncel tekrar tarihleriyle hesaplar.
+  int _loadCount = 0;
+  int get loadCount => _loadCount;
+
+  /// Seçili sınavın aktif soruları içinde en erken tekrar zamanı (soru yoksa null)
+  DateTime? get earliestReview {
+    DateTime? earliest;
+    for (final q in allQuestions) {
+      if (q.isLearned != 0) continue;
+      final due = DateTime.tryParse(q.nextReviewDate);
+      if (due != null && (earliest == null || due.isBefore(earliest))) earliest = due;
+    }
+    return earliest;
+  }
+
   bool _matchesExam(Question q) => _selectedExam == null || q.exam == _selectedExam || q.exam == 'Genel';
 
   List<Question> get dueQuestions =>
@@ -264,6 +279,7 @@ class QuestionProvider with ChangeNotifier {
       final directory = await getApplicationDocumentsDirectory();
       _allQuestions = _withAbsolutePaths(rawQuestions, directory.path);
       _hasLoadedAll = true;
+      _loadCount++;
     } catch (e, stack) {
       _loadFailed = true;
       Sentry.captureException(e, stackTrace: stack);
@@ -357,7 +373,10 @@ class QuestionProvider with ChangeNotifier {
   void setQuestionsForTest({required List<Question> all, List<Question> due = const [], bool loaded = false}) {
     _allQuestions = List.of(all);
     _dueQuestions = List.of(due);
-    if (loaded) _hasLoadedAll = true;
+    if (loaded) {
+      _hasLoadedAll = true;
+      _loadCount++;
+    }
     notifyListeners();
   }
 

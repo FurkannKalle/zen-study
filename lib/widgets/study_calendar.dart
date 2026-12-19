@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'app_card.dart';
 
 // Yerel ay/gün adları: intl tarih verisi yüklenmeden de (testlerde) çalışsın
 const List<String> _monthNames = [
@@ -106,19 +107,12 @@ class _StudyCalendarState extends State<StudyCalendar> {
           : 'Bu ayda kayıtlı odak seansı yok.';
     }
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Çalışma Takvimi',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: onSurface),
-          ),
+          Text('Çalışma Takvimi', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -150,7 +144,7 @@ class _StudyCalendarState extends State<StudyCalendar> {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       name,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: onSurface.withValues(alpha: 0.65)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colorScheme.onSurfaceVariant),
                     ),
                   ),
                 ),
@@ -177,7 +171,7 @@ class _StudyCalendarState extends State<StudyCalendar> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text('Az', style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7))),
+              Text('Az', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
               const SizedBox(width: 6),
               for (var level = 0; level <= 4; level++)
                 Container(
@@ -187,7 +181,7 @@ class _StudyCalendarState extends State<StudyCalendar> {
                   decoration: BoxDecoration(color: _levelColor(context, level), borderRadius: BorderRadius.circular(3)),
                 ),
               const SizedBox(width: 6),
-              Text('Çok', style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7))),
+              Text('Çok', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
             ],
           ),
           const SizedBox(height: 10),

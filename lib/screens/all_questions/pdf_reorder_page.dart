@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../core/responsive.dart';
 import '../../models/question_model.dart';
+import '../../widgets/app_card.dart';
 
 class PdfReorderPage extends StatefulWidget {
   final List<Question> selectedQuestions;
@@ -22,85 +24,62 @@ class _PdfReorderPageState extends State<PdfReorderPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Soru Sırası', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
-      ),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.2)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.drag_indicator, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    "Sırayı değiştirmek için soruyu basılı tutup sürükle.",
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
+      appBar: AppBar(title: const Text('Soru Sırası')),
+      body: LayoutBuilder(
+        builder: (context, constraints) => ReorderableListView.builder(
+          // Son soru "Tamam" düğmesinin altında kalmasın
+          padding: centeredInsets(context, constraints.maxWidth, top: 8, bottom: 96),
+          header: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Sırayı değiştirmek için soruyu basılı tutup sürükle.',
+              style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
             ),
           ),
-          Expanded(
-            child: ReorderableListView.builder(
-              padding: const EdgeInsets.only(bottom: 100), // FAB'in altına girmemesi için alt boşluk
-        itemCount: _currentList.length,
-        // onReorderItem, newIndex'i çıkarılan öğeye göre zaten düzeltilmiş verir
-        onReorderItem: (oldIndex, newIndex) {
-          setState(() {
-            final item = _currentList.removeAt(oldIndex);
-            _currentList.insert(newIndex, item);
-          });
-        },
-        itemBuilder: (context, index) {
-          final question = _currentList[index];
-          return Card(
-            key: ValueKey(question.id ?? question.imagePath),
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.file(
-                  File(question.imagePath),
-                  width: 50,
-                  height: 50,
-                  fit: BoxFit.cover,
-                  cacheWidth: 150, // Maksimum RAM verimliliği
+          itemCount: _currentList.length,
+          // onReorderItem, newIndex'i çıkarılan öğeye göre zaten düzeltilmiş verir
+          onReorderItem: (oldIndex, newIndex) {
+            setState(() {
+              final item = _currentList.removeAt(oldIndex);
+              _currentList.insert(newIndex, item);
+            });
+          },
+          itemBuilder: (context, index) {
+            final question = _currentList[index];
+            return Padding(
+              key: ValueKey(question.id ?? question.imagePath),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.file(
+                      File(question.imagePath),
+                      width: 50,
+                      height: 50,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topLeft,
+                      cacheWidth: 150, // Maksimum RAM verimliliği
+                      errorBuilder: (_, _, _) => Container(width: 50, height: 50, color: colorScheme.surfaceContainerHighest),
+                    ),
+                  ),
+                  title: Text('${index + 1}. ${question.subject}', style: Theme.of(context).textTheme.titleSmall),
+                  subtitle: Text(question.topic),
+                  trailing: Icon(Icons.drag_handle, color: colorScheme.onSurfaceVariant),
                 ),
               ),
-              title: Text(question.subject, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(question.topic),
-              trailing: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.primary),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
-    ),
-    ],
-    ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.pop(context, _currentList),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        icon: const Icon(Icons.arrow_forward),
-        label: const Text('Devam et', style: TextStyle(fontWeight: FontWeight.bold)),
+        icon: const Icon(Icons.check),
+        label: const Text('Tamam'),
       ),
     );
   }

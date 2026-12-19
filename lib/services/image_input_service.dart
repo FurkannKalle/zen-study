@@ -66,7 +66,7 @@ class ImageInputService {
           toolbarWidgetColor: Colors.white,
           // Seçili oran ve araç: kırpıcının varsayılan turuncusu yerine uygulamanın yaprak yeşili
           // (alttaki beyaz şeritte de koyu çubukta da okunur)
-          activeControlsWidgetColor: AppConstants.easyColor,
+          activeControlsWidgetColor: AppConstants.primaryAccent,
           initAspectRatio: CropAspectRatioPreset.original,
           lockAspectRatio: false,
         ),

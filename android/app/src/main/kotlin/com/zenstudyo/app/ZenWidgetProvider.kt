@@ -130,7 +130,7 @@ class ZenWidgetProvider : HomeWidgetProvider() {
                     // Cihazdaki widgeta tıklayınca uygulamayı direkt açacak ve deep link iletecek Intent
                     val intent = android.content.Intent(context, MainActivity::class.java).apply {
                         action = "es.antonborri.home_widget.action.LAUNCH"
-                        data = android.net.Uri.parse("zen://focus")
+                        data = android.net.Uri.parse("zen://today")
                     }
                     
                     var flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT

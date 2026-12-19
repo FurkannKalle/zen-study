@@ -5,7 +5,7 @@
     <color name="widget_stroke">#1A3626</color>
     <color name="widget_text">#1A3626</color>
     <color name="widget_day_active">#2E5C40</color>
-    <color name="widget_day_label">#7A8B80</color>
-    <color name="widget_inactive">#A0AAB2</color>
+    <color name="widget_day_label">#5C6E63</color>
+    <color name="widget_inactive">#5F6B73</color>
 	<color name="ic_launcher_background">#2E5C40</color>
 </resources>

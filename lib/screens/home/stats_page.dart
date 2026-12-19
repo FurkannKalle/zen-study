@@ -3,11 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:confetti/confetti.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_colors.dart';
 import '../../core/responsive.dart';
+import '../../core/turkish_text.dart';
 import '../../models/question_model.dart';
 import '../../services/stats_service.dart';
 import '../../providers/question_provider.dart';
 import '../review/review_page.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/settings_button.dart';
 import '../../widgets/study_calendar.dart';
 
 /// Grafik dilimleri: değere göre büyükten küçüğe. [maxSlices]'tan fazla kalem varsa en büyük
@@ -35,10 +39,6 @@ class TopicStruggle {
   int get count => questions.length;
 }
 
-/// Türkçe büyük/küçük harf ve fazla boşluk farkı aynı konuyu ikiye bölmesin ("Işık" = "ışık")
-String _topicKey(String topic) =>
-    topic.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
-
 /// En çok zorlandığın konular: arşivdekiler hariç, ders + konu bazında. Önce en son "Zor" denen
 /// soru sayısına, sonra soru sayısına, eşitlikte en yeni soruya göre sıralanır. Tek sorulu ve hiç
 /// "Zor" denmemiş konular alınmaz ki liste rastgele konularla dolmasın.
@@ -46,7 +46,7 @@ List<TopicStruggle> hardestTopics(List<Question> questions, {int limit = 5}) {
   final groups = <String, List<Question>>{};
   for (final q in questions) {
     if (q.isLearned != 0 || q.topic.trim().isEmpty) continue;
-    groups.putIfAbsent('${q.subject}\u0000${_topicKey(q.topic)}', () => []).add(q);
+    groups.putIfAbsent('${q.subject}\u0000${normalizeTurkish(q.topic)}', () => []).add(q);
   }
 
   final topics = <TopicStruggle>[];
@@ -77,15 +77,6 @@ class _StatsPageState extends State<StatsPage> {
   late ConfettiController _confettiController;
   bool _hasPlayedConfetti = false;
 
-  final List<Color> _zenColors = const [
-    Color(0xFF6B9A7B), // Pastel yeşil
-    Color(0xFF8A9A5B), // Adaçayı
-    Color(0xFF4A7C59), // Orman
-    Color(0xFF385741), // Koyu orman
-    Color(0xFFA5C1A0), // Açık yeşil
-    Color(0xFFC3A38A), // Toprak tonu
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -110,25 +101,19 @@ class _StatsPageState extends State<StatsPage> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          toolbarHeight: kToolbarHeight, // Normal app bar high
-          title: Text(
-            'Ormanım',
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
-          ),
+          title: const Text('Ormanım'),
+          actions: const [SettingsButton(), SizedBox(width: 4)],
           bottom: TabBar(
             labelColor: Theme.of(context).colorScheme.primary,
-            unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+            unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
             indicatorColor: Theme.of(context).colorScheme.primary,
             // Yatay telefonda simgesiz: sekmeler kısa ekranın üçte birini kaplamasın
             tabs: isShortHeight(MediaQuery.sizeOf(context))
                 ? const [Tab(text: 'Odak'), Tab(text: 'Soru Dağılımı')]
                 : const [
-                    Tab(icon: Icon(Icons.spa), text: 'Odak'),
-                    Tab(icon: Icon(Icons.library_books), text: 'Soru Dağılımı'),
+                    Tab(icon: Icon(Icons.timer_outlined), text: 'Odak'),
+                    Tab(icon: Icon(Icons.pie_chart_outline), text: 'Soru Dağılımı'),
                   ],
           ),
         ),
@@ -162,21 +147,21 @@ class _StatsPageState extends State<StatsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildZenRank(context, stats),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   _buildWeeklyGoalCard(context, stats, progress),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
                   _buildSummaryCards(context, stats),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
                   _buildSubjectChart(context, stats),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
                   _buildDailyBarChart(context, stats),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
                   StudyCalendar(minutesByDay: stats.focusMinutesByDay),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
                   _buildPersonalForest(context, stats),
-                  const SizedBox(height: 32),
-                  _buildSmartInsight(context, stats),
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 16),
+                  _buildInsight(context, stats.smartInsight),
+                  const SizedBox(height: 24),
                 ],
               ),
             );
@@ -188,10 +173,46 @@ class _StatsPageState extends State<StatsPage> {
             confettiController: _confettiController,
             blastDirectionality: BlastDirectionality.explosive,
             shouldLoop: false,
-            colors: const [Colors.green, Colors.lightGreen, Colors.amber, Colors.orange, Color(0xFF6B9A7B)],
+            colors: [
+              Theme.of(context).colorScheme.primary,
+              Theme.of(context).colorScheme.secondary,
+              AppColors.of(context).easy,
+              AppColors.of(context).streak,
+            ],
           ),
         ),
       ],
+    );
+  }
+
+  /// Başlıklı kart: grafikler, ağaçlar ve listeler
+  Widget _titledCard(BuildContext context, {required String title, Widget? action, required List<Widget> children}) {
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+              ?action,
+            ],
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  /// Verisi olmayan grafiğin yerindeki açıklama
+  Widget _emptyNote(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 14, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
     );
   }
 
@@ -208,34 +229,19 @@ class _StatsPageState extends State<StatsPage> {
       return "${hours.toStringAsFixed(1).replaceAll('.', ',')} saat";
     }
 
-    return Container(
+    final colorScheme = Theme.of(context).colorScheme;
+    return AppCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: isCompleted ? Colors.amber.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               // Dar ekran / büyük yazı tipinde iki metin yan yana sığmayabilir: başlık esner, alt satıra geçer
               Expanded(
                 child: Text(
                   'Haftalık Hedef: ${formatMinutesToHours(stats.weeklyGoalMinutes)}',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               const SizedBox(width: 8),
@@ -244,7 +250,8 @@ class _StatsPageState extends State<StatsPage> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: isCompleted ? Colors.amber.shade700 : Theme.of(context).colorScheme.primary,
+                  color: colorScheme.primary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -255,24 +262,24 @@ class _StatsPageState extends State<StatsPage> {
             child: LinearProgressIndicator(
               value: clampedProgress,
               minHeight: 12,
-              backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isCompleted ? Colors.amber : Theme.of(context).colorScheme.primary,
-              ),
+              backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
             ),
           ),
           if (isCompleted) ...[
-            const SizedBox(height: 16),
-            const Text(
-              "Haftalık hedefini tamamladın",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.amber,
-              ),
-            )
-          ]
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.check_circle, size: 20, color: colorScheme.primary),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Haftalık hedefini tamamladın',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -286,22 +293,20 @@ class _StatsPageState extends State<StatsPage> {
           context: context,
           title: 'Toplam Süre',
           value: '${stats.totalFocusMinutes} dk',
-          icon: Icons.timer,
-          iconColor: Theme.of(context).colorScheme.primary,
+          icon: Icons.timer_outlined,
         ),
         _buildSingleCard(
           context: context,
           title: 'Tamamlanan',
           value: '${stats.successfulTreesCount}',
           icon: Icons.park,
-          iconColor: const Color(0xFF4A7C59),
         ),
         _buildSingleCard(
           context: context,
-          title: 'Yarıda kalan',
+          title: 'Yarıda Kalan',
           value: '${stats.failedTreesCount}',
           icon: Icons.local_florist,
-          iconColor: Colors.grey.shade500,
+          iconColor: Theme.of(context).colorScheme.outline,
         ),
       ],
     );
@@ -312,26 +317,15 @@ class _StatsPageState extends State<StatsPage> {
     required String title,
     required String value,
     required IconData icon,
-    required Color iconColor,
+    Color? iconColor,
   }) {
     return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            )
-          ],
-        ),
-        child: Column(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: AppCard(
+          child: Column(
           children: [
-            Icon(icon, color: iconColor, size: 28),
+            Icon(icon, color: iconColor ?? Theme.of(context).colorScheme.primary, size: 26),
             const SizedBox(height: 12),
             // Büyük sistem yazı boyutunda dar kutuda kelime ortadan bölünmesin ("Tamamlan-an");
             // sığmazsa tek satırda hafifçe küçülür, normal boyutta hiçbir şey değişmez
@@ -357,11 +351,12 @@ class _StatsPageState extends State<StatsPage> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -370,65 +365,53 @@ class _StatsPageState extends State<StatsPage> {
   Widget _buildSubjectChart(BuildContext context, StatsService stats) {
     final distribution = stats.subjectDistribution;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Derslere Göre Odak Süresi',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (distribution.isEmpty)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(
-                  'Henüz veri yok.\nOdak seansına ders etiketi eklediğinde burada görünür.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontStyle: FontStyle.italic,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
-            )
-          else ...[
-            _buildDonut(
+    return _titledCard(
+      context,
+      title: 'Derslere Göre Odak Süresi',
+      children: distribution.isEmpty
+          ? [_emptyNote(context, 'Henüz veri yok.\nOdak seansına ders etiketi eklediğinde burada görünür.')]
+          : _donutWithLegend(
               context,
-              groupForChart(distribution),
+              distribution,
               centerSpaceRadius: 50,
-              centerValue: '${distribution.values.fold(0, (sum, v) => sum + v)}',
               centerUnit: 'dk',
+              formatValue: (value) => '$value dk',
             ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              alignment: WrapAlignment.center,
-              children: _buildLegends(context, groupForChart(distribution), (value) => '$value dk'),
-            ),
-          ]
-        ],
-      ),
     );
+  }
+
+  List<Widget> _donutWithLegend(
+    BuildContext context,
+    Map<String, int> distribution, {
+    required double centerSpaceRadius,
+    required String centerUnit,
+    required String Function(int) formatValue,
+  }) {
+    final entries = groupForChart(distribution);
+    return [
+      const SizedBox(height: 20),
+      _buildDonut(
+        context,
+        entries,
+        centerSpaceRadius: centerSpaceRadius,
+        centerValue: '${distribution.values.fold(0, (sum, v) => sum + v)}',
+        centerUnit: centerUnit,
+      ),
+      const SizedBox(height: 20),
+      Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        alignment: WrapAlignment.center,
+        children: _buildLegends(context, entries, formatValue),
+      ),
+    ];
   }
 
   /// "Diğer" dilimi nötr renkte; diğerleri paletten sırayla (en fazla 5 + Diğer = renk tekrarı yok)
   Color _sliceColor(BuildContext context, List<MapEntry<String, int>> entries, int index) {
-    if (entries[index].key == 'Diğer' && index == entries.length - 1 && entries.length > 1) {
-      return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3);
-    }
-    return _zenColors[index % _zenColors.length];
+    final colors = AppColors.of(context);
+    if (entries[index].key == 'Diğer' && index == entries.length - 1 && entries.length > 1) return colors.chartOther;
+    return index < colors.chart.length ? colors.chart[index] : colors.chartOther;
   }
 
   /// Dilim üzerinde yazı yok (açık dilimlerde beyaz yazı okunmuyordu); değerler açıklamada, toplam ortada
@@ -447,7 +430,7 @@ class _StatsPageState extends State<StatsPage> {
         children: [
           PieChart(
             PieChartData(
-              sectionsSpace: 4,
+              sectionsSpace: 2,
               centerSpaceRadius: centerSpaceRadius,
               borderData: FlBorderData(show: false),
               sections: [
@@ -473,7 +456,7 @@ class _StatsPageState extends State<StatsPage> {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              Text(centerUnit, style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7))),
+              Text(centerUnit, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           ),
         ],
@@ -500,7 +483,7 @@ class _StatsPageState extends State<StatsPage> {
             ),
             Text(
               ' · ${formatValue(entries[i].value)}',
-              style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7)),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -517,24 +500,11 @@ class _StatsPageState extends State<StatsPage> {
     // Y ekseninde güzel durması için maxMinutes'u biraz yuvarlayalım (örneğin %20 boşluk bırakalım üstten)
     final maxY = maxMinutes == 0 ? 60.0 : maxMinutes * 1.2;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Bu Haftaki Odak Süresi',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 24),
+    return _titledCard(
+      context,
+      title: 'Bu Haftaki Odak Süresi',
+      children: [
+          const SizedBox(height: 20),
           SizedBox(
             height: 200,
             child: BarChart(
@@ -571,7 +541,7 @@ class _StatsPageState extends State<StatsPage> {
                             child: Text(
                               days[value.toInt()],
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -597,7 +567,7 @@ class _StatsPageState extends State<StatsPage> {
                         toY: minutes,
                         color: isMax 
                             ? Theme.of(context).colorScheme.primary 
-                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
                         width: 22,
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
                       ),
@@ -607,63 +577,39 @@ class _StatsPageState extends State<StatsPage> {
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
   Widget _buildPersonalForest(BuildContext context, StatsService stats) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final colorScheme = Theme.of(context).colorScheme;
+    return _titledCard(
+      context,
+      title: 'Ağaçların',
+      action: stats.sessions.isEmpty
+          ? null
+          : TextButton(
+              onPressed: () => _showClearDataDialog(context, stats),
+              style: TextButton.styleFrom(foregroundColor: colorScheme.error),
+              child: const Text('Temizle'),
+            ),
+      children: [
+        if (stats.sessions.isEmpty)
+          _emptyNote(context, 'Tamamladığın her odak seansı burada bir ağaç olarak görünür.')
+        else ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  'Ağaçların',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              if (stats.sessions.isNotEmpty)
-                TextButton(
-                  onPressed: () {
-                    _showClearDataDialog(context, stats);
-                  },
-                  child: Text('Temizle', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ),
+              for (final session in stats.sessions)
+                session.isSuccess
+                    ? Icon(Icons.park, color: colorScheme.primary, size: 32)
+                    : Icon(Icons.local_florist, color: colorScheme.outline, size: 28),
             ],
           ),
-          const SizedBox(height: 16),
-          if (stats.sessions.isEmpty)
-             Text(
-              'Tamamladığın her odak seansı burada bir ağaç olarak görünür.',
-              style: TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: stats.sessions.map((session) {
-                if (session.isSuccess) {
-                  return const Icon(Icons.park, color: Color(0xFF4A7C59), size: 32);
-                } else {
-                  return Icon(Icons.local_florist, color: Colors.grey.shade400, size: 28);
-                }
-              }).toList(),
-            ),
         ],
-      ),
+      ],
     );
   }
 
@@ -678,7 +624,7 @@ class _StatsPageState extends State<StatsPage> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Vazgeç'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () {
               // Pencere kapanmadan önce alınır (kapandıktan sonra bu bağlam geçersiz olur)
               final messenger = ScaffoldMessenger.of(context);
@@ -688,10 +634,7 @@ class _StatsPageState extends State<StatsPage> {
                 const SnackBar(content: Text('Odak geçmişi silindi.')),
               );
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: const Text('Sil'),
           ),
         ],
@@ -707,7 +650,7 @@ class _StatsPageState extends State<StatsPage> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 2),
@@ -726,7 +669,7 @@ class _StatsPageState extends State<StatsPage> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           textAlign: TextAlign.center,
         ),
@@ -734,28 +677,17 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _buildSmartInsight(BuildContext context, StatsService stats) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
-      ),
+  /// Sayfanın sonundaki kısa yorum
+  Widget _buildInsight(BuildContext context, String text) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return AppCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.primary, size: 28),
-          const SizedBox(width: 16),
+          Icon(Icons.lightbulb_outline, color: colorScheme.primary, size: 24),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              stats.smartInsight,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
+            child: Text(text, style: TextStyle(fontSize: 14, height: 1.4, color: colorScheme.onSurface)),
           ),
         ],
       ),
@@ -764,35 +696,23 @@ class _StatsPageState extends State<StatsPage> {
 
   /// Kütüphane sekmesi: en çok zorlandığın konular; konuya dokununca o konunun soruları tekrar edilir
   Widget _buildHardestTopicsCard(BuildContext context, List<TopicStruggle> topics) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'En Çok Zorlandığın Konular',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: onSurface),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            topics.isEmpty
-                ? 'Bir konudan birden fazla soru ekledikçe ya da tekrar ederken "Zor" dedikçe burada görünür.'
-                : 'En son "Zor" dediğin ve en çok soru eklediğin konular. Dokununca o konuyu tekrar edersin.',
-            style: TextStyle(fontSize: 13, height: 1.4, color: onSurface.withValues(alpha: 0.7)),
-          ),
-          const SizedBox(height: 8),
-          if (topics.isEmpty) const SizedBox(height: 8),
-          for (var i = 0; i < topics.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: onSurface.withValues(alpha: 0.08)),
-            _buildTopicRow(context, topics[i]),
-          ],
+    return _titledCard(
+      context,
+      title: 'En Çok Zorlandığın Konular',
+      children: [
+        const SizedBox(height: 6),
+        Text(
+          topics.isEmpty
+              ? 'Bir konudan birden fazla soru ekledikçe ya da tekrar ederken "Zor" dedikçe burada görünür.'
+              : 'En son "Zor" dediğin ve en çok soru eklediğin konular. Dokununca o konuyu tekrar edersin.',
+          style: TextStyle(fontSize: 13, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        if (topics.isNotEmpty) const SizedBox(height: 8),
+        for (final (index, topic) in topics.indexed) ...[
+          if (index > 0) const Divider(height: 1),
+          _buildTopicRow(context, topic),
         ],
-      ),
+      ],
     );
   }
 
@@ -826,7 +746,7 @@ class _StatsPageState extends State<StatsPage> {
                   const SizedBox(height: 2),
                   Text(
                     '${topic.subject} · ${topic.count} soru',
-                    style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7), fontFeatures: tabular),
+                    style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant, fontFeatures: tabular),
                   ),
                 ],
               ),
@@ -846,7 +766,7 @@ class _StatsPageState extends State<StatsPage> {
               ),
             ],
             const SizedBox(width: 4),
-            Icon(Icons.chevron_right, color: onSurface.withValues(alpha: 0.45)),
+            Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
           ],
         ),
       ),
@@ -886,123 +806,60 @@ class _StatsPageState extends State<StatsPage> {
                         context: context,
                         title: 'Toplam Soru',
                         value: '$totalCount',
-                        icon: Icons.inventory_2,
-                        iconColor: Theme.of(context).colorScheme.primary,
+                        icon: Icons.inventory_2_outlined,
                       ),
                       _buildSingleCard(
                         context: context,
-                        title: 'Bu hafta eklenen',
+                        title: 'Bu Hafta Eklenen',
                         value: '+$weeklyCount',
-                        icon: Icons.moving_outlined,
-                        iconColor: Colors.amber.shade600,
+                        icon: Icons.add_photo_alternate_outlined,
                       ),
                       _buildSingleCard(
                         context: context,
                         title: 'Oluşturulan PDF',
                         value: '${stats.generatedPdfCount}',
-                        icon: Icons.picture_as_pdf,
-                        iconColor: Colors.red.shade400,
+                        icon: Icons.picture_as_pdf_outlined,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
                   
                   // Kütüphane Dağılımı (Donut Chart)
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Derslere Göre Sorular',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
+                  _titledCard(
+                    context,
+                    title: 'Derslere Göre Sorular',
+                    children: [
+                      if (distribution.isEmpty)
+                        _emptyNote(context, 'Kütüphanende henüz soru yok.')
+                      else
+                        ..._donutWithLegend(
+                          context,
+                          distribution,
+                          centerSpaceRadius: 60,
+                          centerUnit: 'soru',
+                          formatValue: (value) => '$value',
                         ),
-                        const SizedBox(height: 24),
-                        if (distribution.isEmpty)
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 40),
-                              child: Text(
-                                'Kütüphanende henüz soru yok.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontStyle: FontStyle.italic,
-                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                ),
-                              ),
-                            ),
-                          )
-                        else ...[
-                          _buildDonut(
-                            context,
-                            groupForChart(distribution),
-                            centerSpaceRadius: 60,
-                            centerValue: '$totalCount',
-                            centerUnit: 'soru',
-                          ),
-                          const SizedBox(height: 24),
-                          Wrap(
-                            spacing: 16,
-                            runSpacing: 12,
-                            alignment: WrapAlignment.center,
-                            children: _buildLegends(context, groupForChart(distribution), (value) => '$value'),
-                          ),
-                          // Arşive kaldırılan (artık bilinen) sorular
-                          if (learnedCount > 0) ...[
-                            const SizedBox(height: 16),
-                            Center(
-                              child: Text(
-                                '$learnedCount soru öğrenildi ve arşivde',
-                                style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
-                              ),
-                            ),
-                          ],
-                        ]
+                      // Arşive kaldırılan (artık bilinen) sorular
+                      if (learnedCount > 0) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          '$learnedCount soru öğrenildi ve arşivde',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
 
                   if (totalCount > 0) ...[
                     _buildHardestTopicsCard(context, hardestTopics(allQuestions)),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 16),
                   ],
 
                   // Kütüphane notu
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.lightbulb_outline, color: Theme.of(context).colorScheme.secondary, size: 28),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(
-                            stats.getLibrarySmartInsight(distribution),
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.4,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 48),
+                  _buildInsight(context, stats.getLibrarySmartInsight(distribution)),
+                  const SizedBox(height: 24),
                 ],
               ),
             );

@@ -100,6 +100,9 @@ class StatsService extends ChangeNotifier {
 
   Map<DateTime, int> get focusMinutesByDay => dailyFocusMinutes(_sessions);
 
+  /// En az bir odak seansının tamamlandığı günler (gece yarısı); seri ve haftalık özet için
+  Set<DateTime> get focusDays => focusMinutesByDay.keys.toSet();
+
   int get totalFocusMinutes {
     return _sessions
         .where((s) => s.isSuccess)

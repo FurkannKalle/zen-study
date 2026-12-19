@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../../providers/question_provider.dart';
 import '../../models/question_model.dart';
 import '../../core/responsive.dart';
+import '../../core/tab_back_handler.dart';
+import '../../core/turkish_text.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../exam/exam_builder_page.dart';
 import '../add_question/add_question_page.dart';
@@ -16,31 +18,42 @@ import '../../widgets/question_details_editor.dart';
 import '../../services/question_share_service.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-class AllQuestionsPage extends StatefulWidget {
-  final bool startInSelectionMode;
+/// Aramaya uyan sorular: yazılan her kelime ders, konu, not ya da etikette geçmeli
+List<Question> searchQuestions(List<Question> questions, String query) {
+  final words = searchKey(query).split(' ').where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return questions;
+  return questions.where((q) {
+    final text = searchKey('${q.subject} ${q.topic} ${q.category ?? ''} ${q.note ?? ''}');
+    return words.every(text.contains);
+  }).toList();
+}
 
+/// Kütüphane sekmesi; [pickMode] ile deneme için soru seçme ekranı
+class AllQuestionsPage extends StatefulWidget {
   /// Deneme Oluştur'daki "Soruları elle seç": seçim bitince liste geri döner (PDF'e geçilmez)
   final bool pickMode;
   final List<Question>? initialSelection;
 
-  const AllQuestionsPage({super.key, this.startInSelectionMode = false, this.pickMode = false, this.initialSelection});
+  const AllQuestionsPage({super.key, this.pickMode = false, this.initialSelection});
 
   @override
   State<AllQuestionsPage> createState() => _AllQuestionsPageState();
 }
 
-class _AllQuestionsPageState extends State<AllQuestionsPage> {
+class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackHandler {
   bool _isSelectionMode = false;
   // Aktif (çalışılan) / Arşiv (öğrenilen) görünümü
   bool _showArchived = false;
   List<Question> _selectedQuestions = [];
+  bool _isSearching = false;
+  final TextEditingController _search = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     // Liste provider'da zaten güncel tutuluyor (ekleme/tekrar/silme/sınav değişimi); her açılışta
     // DB'yi baştan okumak, bildirimi yeniden kurmak ve görsel temizliği tetiklemek gereksizdi.
-    _isSelectionMode = widget.startInSelectionMode || widget.pickMode;
+    _isSelectionMode = widget.pickMode;
     if (widget.initialSelection != null) _selectedQuestions = List.of(widget.initialSelection!);
   }
 
@@ -48,67 +61,115 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
   bool _isSelected(Question question) => _selectedQuestions.any((q) => q.id == question.id);
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.pickMode && _selectedQuestions.isEmpty
-              ? 'Soru Seç'
-              : (_isSelectionMode ? '${_selectedQuestions.length} Soru Seçildi' : 'Tüm Sorularım'),
-        ),
-        leading: _isSelectionMode
-            ? IconButton(
-                tooltip: widget.pickMode ? 'Vazgeç' : 'Seçimi kapat',
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  if (widget.pickMode) {
-                    Navigator.pop(context);
-                    return;
-                  }
-                  setState(() {
-                    _isSelectionMode = false;
-                    _selectedQuestions.clear();
-                  });
-                },
-              )
-            : null,
-        actions: [
-          if (!_isSelectionMode)
-            TextButton.icon(
-              icon: const Icon(Icons.picture_as_pdf, size: 18),
-              label: const Text("PDF oluştur", style: TextStyle(fontWeight: FontWeight.bold)),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                setState(() {
-                  _isSelectionMode = true;
-                });
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.primary,
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Ekranda görünen sorular: ders/etiket filtresi, Aktif/Arşiv ve arama. "Tümünü seç" ve
+  /// "Tekrar et" de bu listeyi kullanır.
+  List<Question> _visible(QuestionProvider provider, {bool? archived}) =>
+      searchQuestions(libraryView(provider.filteredQuestions, archived: archived ?? _showArchived), _search.text);
+
+  // Geri tuşu önce seçimi, sonra aramayı kapatır
+  @override
+  bool handleBack() {
+    if (_isSelectionMode && !widget.pickMode) {
+      _closeSelection();
+      return true;
+    }
+    if (_isSearching) {
+      _closeSearch();
+      return true;
+    }
+    return false;
+  }
+
+  void _closeSelection() => setState(() {
+        _isSelectionMode = false;
+        _selectedQuestions.clear();
+      });
+
+  void _closeSearch() => setState(() {
+        _isSearching = false;
+        _search.clear();
+      });
+
+  void _openAddQuestion() {
+    HapticFeedback.lightImpact();
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const AddQuestionPage()));
+  }
+
+  /// Görünenlerin hepsi seçiliyse bırakır, değilse eksikleri ekler (başka filtrede seçilenler korunur)
+  void _toggleSelectAll() {
+    final visible = _visible(context.read<QuestionProvider>());
+    setState(() {
+      if (visible.every(_isSelected)) {
+        final ids = visible.map((q) => q.id).toSet();
+        _selectedQuestions.removeWhere((q) => ids.contains(q.id));
+      } else {
+        _selectedQuestions = [..._selectedQuestions, ...visible.where((q) => !_isSelected(q))];
+      }
+    });
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    final String title;
+    if (widget.pickMode && _selectedQuestions.isEmpty) {
+      title = 'Soru Seç';
+    } else {
+      title = _isSelectionMode ? '${_selectedQuestions.length} Soru Seçildi' : 'Kütüphane';
+    }
+    return AppBar(
+      title: _isSearching
+          ? TextField(
+              controller: _search,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Konu, not ya da etiket ara',
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(tooltip: 'Aramayı kapat', icon: const Icon(Icons.close), onPressed: _closeSearch),
               ),
             )
-          else
-            TextButton(
-              onPressed: () {
-                final provider = context.read<QuestionProvider>();
-                // Ekranda görünen (filtrelenmiş + Aktif/Arşiv) listeyi toptan seç
-                final visible = libraryView(provider.filteredQuestions, archived: _showArchived);
-                setState(() {
-                  if (_selectedQuestions.length == visible.length) {
-                    _selectedQuestions.clear();
-                  } else {
-                    _selectedQuestions = List.from(visible);
-                  }
-                });
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.primary,
-              ),
-              child: const Text("Tümünü seç", style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          const SizedBox(width: 8),
+          : Text(title),
+      leading: _isSelectionMode
+          ? IconButton(
+              tooltip: widget.pickMode ? 'Vazgeç' : 'Seçimi kapat',
+              icon: Icon(widget.pickMode ? Icons.arrow_back : Icons.close),
+              onPressed: widget.pickMode ? () => Navigator.pop(context) : _closeSelection,
+            )
+          : null,
+      actions: [
+        if (!_isSearching)
+          IconButton(
+            tooltip: 'Ara',
+            icon: const Icon(Icons.search),
+            onPressed: () => setState(() => _isSearching = true),
+          ),
+        if (_isSelectionMode)
+          TextButton(onPressed: _toggleSelectAll, child: const Text('Tümünü seç'))
+        else if (!_isSearching) ...[
+          IconButton(tooltip: 'Soru ekle', icon: const Icon(Icons.add_photo_alternate_outlined), onPressed: _openAddQuestion),
+          TextButton(
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              setState(() => _isSelectionMode = true);
+            },
+            child: const Text('Seç'),
+          ),
         ],
-      ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _buildAppBar(),
       body: SafeArea(
         child: Consumer<QuestionProvider>(
           builder: (context, provider, child) {
@@ -117,43 +178,31 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (provider.allQuestions.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.photo_library_outlined, size: 80, color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.8)),
-                    const SizedBox(height: 24),
-                    const Text(
-                      "Henüz soru yok",
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      "Yapamadığın soruların fotoğrafını çekerek kütüphaneni oluştur.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 16),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.push(context, MaterialPageRoute(builder: (context) => const AddQuestionPage()));
-                      },
-                      icon: const Icon(Icons.add_a_photo_outlined),
-                      label: const Text('İlk sorunu ekle', style: TextStyle(fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                      ),
-                    ),
-                  ],
+              if (provider.loadFailed) {
+                return EmptyState(
+                  icon: Icons.sync_problem,
+                  title: 'Soruların şu an yüklenemedi',
+                  body: 'Soruların telefonunda duruyor. Yeniden okumayı deneyebilirsin.',
+                  action: OutlinedButton.icon(
+                    onPressed: provider.isLoading ? null : provider.retryLoad,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Tekrar dene'),
+                  ),
+                );
+              }
+              return EmptyState(
+                icon: Icons.photo_library_outlined,
+                title: 'Henüz soru yok',
+                body: 'Yapamadığın soruların fotoğrafını çekerek kütüphaneni oluştur.',
+                action: FilledButton.icon(
+                  onPressed: _openAddQuestion,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('İlk sorunu ekle'),
                 ),
               );
             }
             final subjects = provider.filterSubjects;
-            final questions = libraryView(provider.filteredQuestions, archived: _showArchived);
+            final questions = _visible(provider);
             final categories = ['Tümü', ...provider.uniqueCategories];
             final archivedTotal = libraryView(provider.allQuestions, archived: true).length;
             final activeTotal = provider.allQuestions.length - archivedTotal;
@@ -181,77 +230,11 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                   ),
                   ),
                 ),
-                // Yatay Kaydırılabilir ChoiceChip (Ders Filtresi)
-                Container(
-                  height: 60,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: subjects.length,
-                    itemBuilder: (context, index) {
-                      final subject = subjects[index];
-                      final isSelected = subject == provider.selectedSubject;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8.0, top: 12, bottom: 12),
-                        child: ChoiceChip(
-                          label: Text(subject),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            if (selected) provider.setFilter(subject);
-                          },
-                          labelStyle: TextStyle(
-                            color: isSelected ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          selectedColor: Theme.of(context).colorScheme.onSurface,
-                          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: isSelected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.secondary,
-                            ),
-                          ),
-                          showCheckmark: false, // Zen için temiz bir görünüm
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                // Kategori Filtresi (Etiketler)
-                if (categories.length > 1) 
-                  Container(
-                    height: 50,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: categories.length,
-                      itemBuilder: (context, index) {
-                        final category = categories[index];
-                        final isSelected = category == provider.selectedCategory;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0, top: 4, bottom: 8),
-                          child: ChoiceChip(
-                            label: Text(category, style: const TextStyle(fontSize: 12)),
-                            selected: isSelected,
-                            onSelected: (selected) {
-                              if (selected) provider.setCategoryFilter(category);
-                            },
-                            labelStyle: TextStyle(
-                              color: isSelected ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).colorScheme.onSurface,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            selectedColor: Theme.of(context).colorScheme.primary,
-                            backgroundColor: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
-                            // Üstteki ders çipleriyle aynı hap biçimi
-                            shape: StadiumBorder(
-                              side: BorderSide(color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent),
-                            ),
-                            showCheckmark: false,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                _buildFilterRow(subjects, provider.selectedSubject, provider.setFilter),
+                // Etiketler: dersten ayırt edilsin diye etiket simgesiyle
+                if (categories.length > 1)
+                  _buildFilterRow(categories, provider.selectedCategory, provider.setCategoryFilter, icon: Icons.label_outline),
+                const SizedBox(height: 8),
             ];
             // Alttaki "Tekrar et" / "Deneme oluştur" düğmesi son satırın üstüne binmesin
             const gridPadding = EdgeInsets.only(left: 16, right: 16, bottom: 96);
@@ -306,6 +289,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
       ),
       floatingActionButton: _isSelectionMode && _selectedQuestions.isNotEmpty
           ? FloatingActionButton.extended(
+              heroTag: null, // Bugün sekmesinin düğmesiyle aynı ağaçta
               onPressed: () {
                 HapticFeedback.lightImpact();
                 if (widget.pickMode) {
@@ -318,13 +302,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                   MaterialPageRoute(builder: (context) => ExamBuilderPage(initialSelection: List.of(_selectedQuestions))),
                 );
               },
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).scaffoldBackgroundColor,
-              icon: Icon(widget.pickMode ? Icons.check : Icons.picture_as_pdf),
-              label: Text(
-                widget.pickMode ? 'Seç (${_selectedQuestions.length})' : 'Deneme oluştur (${_selectedQuestions.length})',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+              icon: Icon(widget.pickMode ? Icons.check : Icons.description_outlined),
+              label: Text(widget.pickMode ? 'Seç (${_selectedQuestions.length})' : 'Deneme oluştur (${_selectedQuestions.length})'),
             )
           : _isSelectionMode
               ? null
@@ -337,9 +316,10 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
   Widget? _buildReviewFab(BuildContext context, QuestionProvider provider) {
     // Arşivdekiler zaten biliniyor; tekrara almak için önce arşivden çıkarılır
     if (_showArchived) return null;
-    final visible = libraryView(provider.filteredQuestions, archived: false);
+    final visible = _visible(provider, archived: false);
     if (visible.isEmpty) return null;
     return FloatingActionButton.extended(
+      heroTag: null,
       onPressed: () {
         HapticFeedback.lightImpact();
         Navigator.push(
@@ -347,10 +327,36 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
           MaterialPageRoute(builder: (context) => ReviewPage(questions: visible)),
         );
       },
-      backgroundColor: Theme.of(context).colorScheme.primary,
-      foregroundColor: Theme.of(context).scaffoldBackgroundColor,
       icon: const Icon(Icons.replay),
-      label: Text('Tekrar et (${visible.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+      label: Text('Tekrar et (${visible.length})'),
+    );
+  }
+
+  /// Yana kayan tek satır filtre (dersler ya da etiketler)
+  Widget _buildFilterRow(List<String> values, String selected, ValueChanged<String> onSelected, {IconData? icon}) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          for (final value in values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                avatar: icon == null || value == 'Tümü'
+                    ? null
+                    : Icon(icon, size: 16, color: value == selected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant),
+                label: Text(value),
+                selected: value == selected,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onSelected: (isSelected) {
+                  if (isSelected) onSelected(value);
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -379,6 +385,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
 
   Widget _buildQuestionCard(BuildContext context, Question question) {
     final bool isSelected = _isSelected(question);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return GestureDetector(
       onLongPress: () {
@@ -402,19 +409,12 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: isSelected  
-              ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3)
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05), // Zen soft shadow
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            )
-          ],
+          border: isSelected
+              ? Border.all(color: colorScheme.primary, width: 3)
+              : Border.all(color: colorScheme.outlineVariant),
         ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(isSelected ? 13 : 15),
         child: Stack(
           children: [
             Column(
@@ -430,10 +430,38 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         child: Image.file(
                           File(question.imagePath),
                           fit: BoxFit.cover,
+                          alignment: Alignment.topLeft, // Sorunun başı görünsün, ortası değil
                           cacheWidth: 400, // RAM Optimizasyonu
-                          errorBuilder: (context, error, stackTrace) => Icon(Icons.broken_image, color: Theme.of(context).colorScheme.secondary),
+                          errorBuilder: (context, error, stackTrace) => ColoredBox(
+                            color: colorScheme.surfaceContainerHighest,
+                            child: Icon(Icons.image_not_supported_outlined, color: colorScheme.onSurfaceVariant),
+                          ),
                         ),
                       ),
+                      // Etiket fotoğrafın altında: üstte sorunun ilk satırını örtüyordu
+                      if (question.category?.trim().isNotEmpty == true)
+                        Positioned(
+                          left: 8,
+                          right: 8,
+                          bottom: 8,
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: colorScheme.outlineVariant),
+                              ),
+                              child: Text(
+                                question.category!.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: colorScheme.onSurface, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ),
                       // Seçim katmanı: anında belirmek yerine kısa bir solma + büyüme ile gelir
                       IgnorePointer(
                         child: AnimatedOpacity(
@@ -449,7 +477,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                                   scale: isSelected ? 1.0 : 0.6,
                                   duration: const Duration(milliseconds: 150),
                                   curve: Curves.easeOutBack,
-                                  child: Icon(Icons.check_circle, color: Theme.of(context).scaffoldBackgroundColor, size: 28),
+                                  child: Icon(Icons.check_circle, color: colorScheme.onPrimary, size: 28),
                                 ),
                               ),
                             ),
@@ -470,45 +498,14 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                         question.subject,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold, 
-                          fontSize: 14, 
-                          color: Theme.of(context).colorScheme.primary, // Tematik Vurgu rengi
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: colorScheme.primary),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         question.topic,
                         maxLines: 1, // Kırpmayı önlemek için tek satır
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12, 
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      // Tarih Zaman Damgası
-                      Row(
-                        children: [
-                          Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65)),
-                          const SizedBox(width: 4),
-                          // Dar telefonda / büyük yazı boyutunda kart genişliğine sığmıyordu: sığmazsa
-                          // tek satırda hafifçe küçülür, normal boyutta değişmez
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                DateFormat('dd.MM.yyyy - HH:mm').format(question.createdAt),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
                       ),
                       const SizedBox(height: 6),
                       // Arşivdeki soruların tekrar zamanı yok: "Öğrenildi" gösterilir
@@ -619,37 +616,6 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
                   ],
                 ),
               ),
-            // Soru Kategorisi Rozeti (Etiket/Pill)
-            if (question.category?.trim().isNotEmpty == true)
-              Positioned(
-                top: 8,
-                left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 4, offset: const Offset(0, 2))
-                    ]
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.label_outline, size: 12, color: Theme.of(context).scaffoldBackgroundColor),
-                      const SizedBox(width: 4),
-                      Text(
-                        question.category!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).scaffoldBackgroundColor, 
-                          fontWeight: FontWeight.bold
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -674,10 +640,10 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
       color = Theme.of(context).colorScheme.error; // Terakota: temaya göre okunur koyuluk
     } else if (diff == 1) {
       text = "Yarın";
-      color = Theme.of(context).colorScheme.secondary; // Adaçayı Yeşili dengi
+      color = Theme.of(context).colorScheme.primary;
     } else {
       text = "$diff gün sonra";
-      color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7); // Muted Kahve / Gri dengi
+      color = Theme.of(context).colorScheme.onSurfaceVariant;
     }
 
     return Row(
@@ -697,37 +663,31 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     final IconData icon;
     final String title;
     final String body;
+    Widget? action;
     if (_showArchived && archivedTotal == 0) {
       icon = Icons.inventory_2_outlined;
       title = 'Arşivin boş';
       body = 'Artık bildiğin soruları kartın ⋮ menüsünden ya da tekrar ekranındaki '
           '"Bu soruyu artık biliyorum" düğmesiyle buraya kaldırabilirsin.';
     } else if (!_showArchived && activeTotal == 0) {
-      icon = Icons.emoji_events_outlined;
+      icon = Icons.check_circle_outline;
       title = 'Tüm sorularını öğrendin';
       body = 'Arşivde $archivedTotal soru var. Yeni sorular ekleyerek devam edebilirsin.';
     } else {
-      icon = Icons.filter_alt_off_outlined;
-      title = 'Bu filtrede soru yok';
-      body = 'Farklı bir ders ya da etiket seçmeyi dene.';
+      icon = Icons.search_off;
+      title = _search.text.trim().isEmpty ? 'Bu filtrede soru yok' : 'Aramana uyan soru yok';
+      body = 'Farklı bir ders, etiket ya da kelime deneyebilirsin.';
+      action = TextButton(
+        onPressed: () {
+          context.read<QuestionProvider>()
+            ..setFilter('Tümü')
+            ..setCategoryFilter('Tümü');
+          _closeSearch();
+        },
+        child: const Text('Filtreleri temizle'),
+      );
     }
-
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)),
-            const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: onSurface)),
-            const SizedBox(height: 8),
-            Text(body, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: onSurface.withValues(alpha: 0.7))),
-          ],
-        ),
-      ),
-    );
+    return EmptyState(icon: icon, title: title, body: body, action: action);
   }
 
   Widget _buildLearnedBadge() {
@@ -790,15 +750,10 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
     
     final snackBarController = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Soru silindi.', style: TextStyle(color: Theme.of(context).scaffoldBackgroundColor, fontWeight: FontWeight.bold)),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        content: const Text('Soru silindi.'),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Geri al',
-          // Turuncu, yeşil şeritte okunmuyordu (koyu temada 1,6:1); mesajla aynı renk
-          textColor: Theme.of(context).scaffoldBackgroundColor,
           onPressed: () {
             provider.undoDelete();
           },

@@ -28,11 +28,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
     {
       "title": "Odak Sayacı",
       "description": "Süreni seç ve çalışmaya başla. Tamamladığın her seans ormanına bir ağaç olarak eklenir.",
-      "icon": Icons.spa,
+      "icon": Icons.timer_outlined,
     },
     {
       "title": "Serini Koru",
-      "description": "Uygulamayı her gün açtığında serin bir gün uzar. Hatırlatıcıyı istediğin saate kurabilirsin.",
+      "description": "Tekrar yaptığın ya da odak seansı bitirdiğin her gün serin uzar. Bekleyen tekrarın olmayan günler seriyi bozmaz.",
       "icon": Icons.local_fire_department,
     },
   ];
@@ -129,7 +129,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             fontSize: 16,
                             height: 1.6,
                             fontWeight: FontWeight.w500,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -153,14 +153,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       ? const SizedBox(width: 60)
                       : TextButton(
                           onPressed: _completeOnboarding,
-                          child: Text(
-                            "Geç",
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          child: const Text('Geç'),
                         ),
                   
                   // Orta: SmoothPageIndicator
@@ -178,38 +171,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
                   // Sağ: "İleri" veya "Başla" Butonu
                   _currentPage == _onboardingData.length - 1
-                      ? ElevatedButton(
-                          onPressed: _completeOnboarding,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          ),
-                          child: Text(
-                            "Başla",
-                            style: TextStyle(
-                              color: colorScheme.onPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        )
+                      ? FilledButton(onPressed: _completeOnboarding, child: const Text('Başla'))
                       : TextButton.icon(
                           onPressed: _nextPage,
-                          icon: Icon(Icons.arrow_forward_ios, size: 16, color: colorScheme.primary),
-                          label: Text(
-                            "İleri",
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                          ),
+                          iconAlignment: IconAlignment.end, // ok yazıdan sonra, ilerleme yönünde
+                          icon: const Icon(Icons.arrow_forward, size: 18),
+                          label: const Text('İleri'),
                         ),
                 ],
               ),
