@@ -188,6 +188,24 @@ void main() {
     });
   });
 
+  testWidgets('klavye açıkken arama sonuçları ve "Tekrar et" görünür kalır', (tester) async {
+    const keyboard = 370.0;
+    for (final size in const [Size(390, 844), tablet10Landscape]) {
+      await pumpApp(tester, size, MainLayout(key: ValueKey(size), initialIndex: MainLayout.libraryTab));
+      await tester.tap(find.byTooltip('Ara'));
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+      await tester.enterText(find.byType(TextField), 'turev');
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Soru seçenekleri').hitTestable(), findsWidgets, reason: sizeName(size));
+      final review = tester.getRect(find.textContaining('Tekrar et ('));
+      expect(review.top, greaterThan(kToolbarHeight), reason: sizeName(size));
+      expect(review.bottom, lessThanOrEqualTo(size.height - keyboard), reason: sizeName(size));
+      tester.view.resetViewInsets();
+    }
+  });
+
   group('geri tuşu ve sekmeler', () {
     testWidgets('sekme ilk açıldığında kurulur', (tester) async {
       await pumpApp(tester, const Size(390, 844), const MainLayout());

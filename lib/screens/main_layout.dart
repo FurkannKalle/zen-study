@@ -182,8 +182,13 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                       ],
                     ),
                     VerticalDivider(width: 1, thickness: 1, color: colorScheme.outlineVariant),
-                    // Çentik / sistem çubuğu payını soldaki çubuk karşıladı; sayfalar bir daha eklemesin
-                    Expanded(child: MediaQuery.removePadding(context: context, removeLeft: true, child: pages)),
+                    // Çentik / sistem çubuğu payını soldaki çubuk karşıladı; sayfalar bir daha eklemesin.
+                    // Builder: context Scaffold'un içinden gelmeli, yoksa klavye payı sayfalarda ikinci kez düşülür
+                    Expanded(
+                      child: Builder(
+                        builder: (context) => MediaQuery.removePadding(context: context, removeLeft: true, child: pages),
+                      ),
+                    ),
                   ],
                 )
               : pages,

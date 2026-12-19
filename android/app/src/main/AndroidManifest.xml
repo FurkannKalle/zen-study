@@ -46,6 +46,11 @@
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme"/>
+            <!-- The home widget link (zen://today) is handled in MainLayout through home_widget.
+                 With Flutter's own deep linking on, it also pushes "/" and the daily welcome opens again. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
