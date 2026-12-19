@@ -34,7 +34,7 @@ dependencies:
   smooth_page_indicator: ^3.0.0
   home_widget: ^0.10.0
   signature: ^6.4.0
-  sentry_flutter: ^8.14.2
+  sentry_flutter: ^9.30.2
   wakelock_plus: ^1.8.0
   flutter_timezone: ^5.1.1
   archive: ^4.5.2
