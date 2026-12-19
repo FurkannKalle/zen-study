@@ -39,7 +39,8 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(width: 8),
                 Text(
                   'Serin ${streakProvider.currentStreak} güne ulaştı.', 
-                  style: const TextStyle(fontWeight: FontWeight.bold)
+                  // Renk verilmezse SnackBar yazısı sayfa zemini renginde çizilir ve kart renginde kaybolur
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)
                 ),
               ],
             ),

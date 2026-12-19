@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/question_provider.dart';
 import '../../models/question_model.dart';
-import '../../core/constants.dart';
 import '../../core/responsive.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../exam/exam_builder_page.dart';
@@ -798,7 +797,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Geri al',
-          textColor: AppConstants.hardColor,
+          // Turuncu, yeşil şeritte okunmuyordu (koyu temada 1,6:1); mesajla aynı renk
+          textColor: Theme.of(context).scaffoldBackgroundColor,
           onPressed: () {
             provider.undoDelete();
           },
@@ -808,11 +808,13 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> {
 
     // Kimi platformlarda (Örn: Windows Desktop) erişilebilirlik gereği
     // action barındıran SnackBar'lar otomatik kapanmaz. Bunu 4 saniye sonra acımasızca zorluyoruz:
-    Timer(const Duration(seconds: 4), () {
+    final closeTimer = Timer(const Duration(seconds: 4), () {
       snackBarController.close();
     });
 
     snackBarController.closed.then((reason) {
+      // Erken kapandıysa (Geri al, yeni bir silme) zamanlayıcı sonraki bildirimi kapatmasın
+      closeTimer.cancel();
       if (reason != SnackBarClosedReason.action) {
         provider.hardDeleteQuestion(question.id!, question.imagePath, solutionImagePath: question.solutionImagePath);
       }

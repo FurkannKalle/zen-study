@@ -49,6 +49,12 @@ List<Question> sampleQuestions() => [
         ),
     ];
 
+/// Kalıcı silme veritabanına ve dosyalara gider; testte ikisi de yok
+class _NoHardDeleteProvider extends QuestionProvider {
+  @override
+  Future<void> hardDeleteQuestion(int id, String imagePath, {String? solutionImagePath}) async {}
+}
+
 String sizeName(Size size) => '${size.width.toInt()}x${size.height.toInt()}';
 
 void main() {
@@ -82,13 +88,21 @@ void main() {
     );
   });
 
-  Future<QuestionProvider> pumpApp(WidgetTester tester, Size size, Widget home) async {
-    SharedPreferences.setMockInitialValues({'selectedExam': 'YKS'});
+  Future<QuestionProvider> pumpApp(
+    WidgetTester tester,
+    Size size,
+    Widget home, {
+    bool dark = false,
+    Map<String, Object> prefs = const {},
+    QuestionProvider? questionProvider,
+  }) async {
+    SharedPreferences.setMockInitialValues({'selectedExam': 'YKS', ...prefs});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final questions = sampleQuestions();
-    final provider = QuestionProvider()..setQuestionsForTest(all: questions, due: questions, loaded: true);
+    final provider = (questionProvider ?? QuestionProvider())
+      ..setQuestionsForTest(all: questions, due: questions, loaded: true);
     final theme = ThemeProvider();
     await tester.pumpWidget(MultiProvider(
       providers: [
@@ -96,10 +110,18 @@ void main() {
         ChangeNotifierProvider(create: (_) => StreakProvider()),
         ChangeNotifierProvider.value(value: theme),
       ],
-      child: MaterialApp(theme: theme.lightTheme, home: home),
+      child: MaterialApp(theme: dark ? theme.darkTheme : theme.lightTheme, home: home),
     ));
     await tester.pump();
     return provider;
+  }
+
+  /// Kütüphanedeki ilk soruyu kart menüsünden siler
+  Future<void> deleteFirstQuestion(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Soru seçenekleri').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sil'));
+    await tester.pumpAndSettle();
   }
 
   group('geniş ve yatay ekranlarda taşma yok', () {
@@ -311,6 +333,43 @@ void main() {
         expect(contrast(outline, theme.cardColor), greaterThanOrEqualTo(3.0), reason: '${theme.brightness}');
       }
     });
+
+    // Ekranda çizilen renkler (varsayılanlar dahil), temadaki tanımlar değil
+    double snackBarContrast(WidgetTester tester, Finder message) {
+      final background = tester
+          .widget<Material>(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first)
+          .color!;
+      final text =
+          tester.widget<RichText>(find.descendant(of: message, matching: find.byType(RichText))).text.style!.color!;
+      return contrast(Color.alphaBlend(text, background), background);
+    }
+
+    for (final dark in [false, true]) {
+      testWidgets('seri bildirimi ${dark ? 'koyu' : 'açık'} temada okunur', (tester) async {
+        final now = DateTime.now();
+        await pumpApp(tester, const Size(390, 844), const HomePage(), dark: dark, prefs: {
+          'lastLoginDate': DateTime(now.year, now.month, now.day - 1).toIso8601String(),
+          'currentStreak': 2,
+        });
+        await tester.pump(const Duration(milliseconds: 500));
+        final message = find.text('Serin 3 güne ulaştı.');
+        expect(message, findsOneWidget);
+        expect(snackBarContrast(tester, message), greaterThanOrEqualTo(4.5));
+      });
+
+      testWidgets('silme bildirimi ve "Geri al" ${dark ? 'koyu' : 'açık'} temada okunur', (tester) async {
+        await pumpApp(tester, const Size(390, 844), const AllQuestionsPage(),
+            dark: dark, questionProvider: _NoHardDeleteProvider());
+        await deleteFirstQuestion(tester);
+        for (final label in ['Soru silindi.', 'Geri al']) {
+          expect(snackBarContrast(tester, find.text(label)), greaterThanOrEqualTo(4.5), reason: label);
+        }
+        // Bildirimi kapatan 4 saniyelik zamanlayıcı test bitmeden çalışsın
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
   });
 
   group('yüzen SnackBar', () {
@@ -345,6 +404,38 @@ void main() {
         final rect = tester.getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first);
         expect(rect.center.dx, closeTo(size.width / 2, 1));
       }
+    });
+  });
+
+  group('silme bildiriminin süresi', () {
+    testWidgets('art arda silmede ikinci bildirim kendi süresi dolana kadar kalır', (tester) async {
+      await pumpApp(tester, const Size(390, 844), const AllQuestionsPage(),
+          questionProvider: _NoHardDeleteProvider());
+      await deleteFirstQuestion(tester);
+      await tester.pump(const Duration(milliseconds: 1500));
+      await deleteFirstQuestion(tester);
+      // İlk silmenin 4 saniyesi bu arada doluyor, ikincininki dolmuyor
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('Geri al'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('Geri al'), findsNothing);
+    });
+
+    testWidgets('geri alınca soru döner, sonraki bildirim erken kapanmaz', (tester) async {
+      final provider = await pumpApp(tester, const Size(390, 844), const AllQuestionsPage(),
+          questionProvider: _NoHardDeleteProvider());
+      await deleteFirstQuestion(tester);
+      expect(provider.allQuestions, hasLength(7));
+      await tester.tap(find.text('Geri al'));
+      await tester.pumpAndSettle();
+      expect(provider.allQuestions, hasLength(8));
+      ScaffoldMessenger.of(tester.element(find.byType(AllQuestionsPage)))
+          .showSnackBar(const SnackBar(content: Text('Soru güncellendi.'), duration: Duration(seconds: 10)));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Soru güncellendi.'), findsOneWidget);
     });
   });
 
