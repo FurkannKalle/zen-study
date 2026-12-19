@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +19,26 @@ DateTime firstReminderTime(DateTime now, int hour, int minute, {required bool st
   return today;
 }
 
+/// Hatırlatıcının önümüzdeki 7 günü, her gün için ayrı bildirim. Bildirim paketi "her gün" tekrarında verilen
+/// günü yok sayıp yalnızca saate baktığı için bugün ancak günler ayrı kurulunca atlanabiliyor.
+/// [weekly]: her hafta tekrarlanır. Bugün atlandıysa haftaya bugün tek seferliktir: haftalık kurulsa paket
+/// onu bugüne çekerdi. Uygulama her açılışta yeniden kurduğu için o gün de sonra haftalık tekrara döner.
+List<({DateTime time, bool weekly})> reminderSchedule(DateTime now, int hour, int minute, {required bool studiedToday}) {
+  final first = firstReminderTime(now, hour, minute, studiedToday: studiedToday);
+  final skipsToday = first != firstReminderTime(now, hour, minute, studiedToday: false);
+  return [
+    for (var i = 0; i < 7; i++)
+      (time: DateTime(first.year, first.month, first.day + i, hour, minute), weekly: !(skipsToday && i == 6)),
+  ];
+}
+
+/// Telefonun bildirdiği saat dilimi. Tam veritabanı (latest_all) gerekli: küçük olanda (latest)
+/// Europe/Amsterdam, Europe/Stockholm gibi dilimler yok, hatırlatıcı Türkiye saatine kayıyordu.
+tz.Location timeZoneLocation(String identifier) {
+  if (!tz.timeZoneDatabase.isInitialized) tz.initializeTimeZones();
+  return tz.getLocation(identifier);
+}
+
 class NotificationService {
   static final NotificationService instance = NotificationService._();
   final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
@@ -26,7 +46,7 @@ class NotificationService {
   NotificationService._();
 
   // Bildirim kimlikleri: her biri yalnızca kendi kimliğiyle iptal edilir (cancelAll kullanılmaz)
-  static const int _dailyReminderId = 0;
+  static const List<int> _dailyReminderIds = [0, 1, 2, 3, 4, 5, 6]; // bkz. reminderSchedule
   static const int _focusTimerId = 100; // kilit ekranındaki geri sayım
   static const int _focusDoneId = 101; // seans/mola bitti
 
@@ -56,15 +76,14 @@ class NotificationService {
   }
 
   Future<void> init() async {
-    tz.initializeTimeZones();
     // Hatırlatıcı, kullanıcının bulunduğu yerin saatine göre kurulsun (yurt dışındaki kullanıcılar dahil)
     try {
       final localTimezone = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(localTimezone.identifier));
+      tz.setLocalLocation(timeZoneLocation(localTimezone.identifier));
     } catch (e, stack) {
       // Saat dilimi okunamazsa veya veritabanında yoksa eski varsayılana (Türkiye saati) dön
       Sentry.captureException(e, stackTrace: stack);
-      tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
+      tz.setLocalLocation(timeZoneLocation('Europe/Istanbul'));
     }
 
     // Durum çubuğu simgesi tek renk siluet olmalı (uygulama ikonu beyaz lekeye dönüşüyordu).
@@ -136,8 +155,19 @@ class NotificationService {
 
   /// Yalnızca günlük hatırlatıcıyı kaldırır (odak sayacı bildirimlerine dokunmaz)
   Future<void> cancelDailyReminder() async {
-    await _notificationsPlugin.cancel(id: _dailyReminderId);
+    _reminderRun++;
+    await _cancelReminders();
   }
+
+  Future<void> _cancelReminders() async {
+    for (final id in _dailyReminderIds) {
+      await _notificationsPlugin.cancel(id: id);
+    }
+  }
+
+  // Tekrar işaretlenince hatırlatıcı art arda iki kez kurulur; yenisi başlayınca eskisi yarıda bırakılır,
+  // böylece iki kurulumun günleri birbirine karışmaz
+  int _reminderRun = 0;
 
   /// Kayıtlı saatle hatırlatıcıyı yeniden kurar (ör. günün ilk tekrarından sonra bugünkü bildirimi atlamak için)
   Future<void> reschedule() async {
@@ -252,7 +282,8 @@ class NotificationService {
   Future<void> scheduleDailyNotification(int hour, int minute) async {
     // 1. Önce eski hatırlatıcıyı kaldır. cancelAll kullanılmaz: tekrar/silme sonrası yeniden kurulurken
     // çalışan odak seansının kilit ekranı sayacını da silerdi.
-    await _notificationsPlugin.cancel(id: _dailyReminderId);
+    final run = ++_reminderRun;
+    await _cancelReminders();
 
     // Kullanıcı ayarlardan hatırlatıcıyı kapattıysa (soru yükleme/tekrar/silme sonrası) yeniden kurma
     final prefs = await SharedPreferences.getInstance();
@@ -261,8 +292,7 @@ class NotificationService {
     // 2. İlk çalma zamanı: saat geçtiyse ya da bugün zaten soru çözüldüyse yarın
     // (bildirim bugünkü tekrarı hatırlatıyor; o gün zaten çalışan öğrenciye boşuna gitmesin)
     final now = tz.TZDateTime.now(tz.local);
-    final first = firstReminderTime(now, hour, minute, studiedToday: _studiedToday(prefs, now));
-    final scheduledDate = tz.TZDateTime(tz.local, first.year, first.month, first.day, first.hour, first.minute);
+    final days = reminderSchedule(now, hour, minute, studiedToday: _studiedToday(prefs, now));
 
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
       'daily_study_reminder',
@@ -271,20 +301,26 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       icon: _statusIcon,
-        color: _iconTint,
+      color: _iconTint,
+      // Her günün kimliği ayrı: görülmeyen hatırlatma ertesi günkünün altında birikmesin
+      timeoutAfter: 23 * 60 * 60 * 1000,
     );
       
     const DarwinNotificationDetails iosDetails = DarwinNotificationDetails();
     const NotificationDetails details = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
-    await _notificationsPlugin.zonedSchedule(
-      id: _dailyReminderId,
-      title: 'Bugünkü tekrarın seni bekliyor',
-      body: 'Bir tekrar serini sürdürmeye yeter.',
-      scheduledDate: scheduledDate,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+    for (final (i, day) in days.indexed) {
+      if (run != _reminderRun) return;
+      final t = day.time;
+      await _notificationsPlugin.zonedSchedule(
+        id: _dailyReminderIds[i],
+        title: 'Bugünkü tekrarın seni bekliyor',
+        body: 'Bir tekrar serini sürdürmeye yeter.',
+        scheduledDate: tz.TZDateTime(tz.local, t.year, t.month, t.day, t.hour, t.minute),
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: day.weekly ? DateTimeComponents.dayOfWeekAndTime : null,
+      );
+    }
   }
 }
