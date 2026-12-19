@@ -4,6 +4,18 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/constants.dart';
 
+/// Kırpıcının hazır kare oranı Android'de her dilde "square" yazar; aynı oran Türkçe adla verilir.
+/// (iOS hazır adı kendisi çevirir, orada değiştirilmez.)
+class _SquareRatio implements CropAspectRatioPresetData {
+  const _SquareRatio();
+
+  @override
+  String get name => 'Kare';
+
+  @override
+  (int, int)? get data => (1, 1);
+}
+
 /// Kamera/galeriden görsel alma ve kırpma: soru fotoğrafı ile çözüm fotoğrafı aynı akışı kullanır
 class ImageInputService {
   ImageInputService._();
@@ -68,6 +80,13 @@ class ImageInputService {
           // (alttaki beyaz şeritte de koyu çubukta da okunur)
           activeControlsWidgetColor: AppConstants.primaryAccent,
           initAspectRatio: CropAspectRatioPreset.original,
+          aspectRatioPresets: const [
+            CropAspectRatioPreset.original,
+            _SquareRatio(),
+            CropAspectRatioPreset.ratio3x2,
+            CropAspectRatioPreset.ratio4x3,
+            CropAspectRatioPreset.ratio16x9,
+          ],
           lockAspectRatio: false,
         ),
         IOSUiSettings(title: cropTitle),
