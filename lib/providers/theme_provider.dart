@@ -198,7 +198,22 @@ class ThemeProvider extends ChangeNotifier {
       shape: const WidgetStatePropertyAll(StadiumBorder()),
       textStyle: WidgetStatePropertyAll(buttonText),
     );
+    // Quicksand geniş bir yazı tipi: Material'ın 0,5 harf aralığıyla "Kütüphane" beş öğeli alt
+    // çubukta dar telefonda iki satıra kayıyordu. Ölçüler Material 3 labelMedium'unki; açıkça
+    // yazılır çünkü ThemeData.textTheme boyut taşımaz (Theme.of ekler, bileşen temalarına eklemez).
+    // Renkler de Material 3 varsayılanlarıyla aynı.
+    final navLabel = base.textTheme.labelMedium!
+        .copyWith(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500, letterSpacing: 0);
     return base.copyWith(
+      navigationBarTheme: NavigationBarThemeData(
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => navLabel.copyWith(
+              color: states.contains(WidgetState.selected) ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+            )),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        selectedLabelTextStyle: navLabel.copyWith(color: colorScheme.onSurface),
+        unselectedLabelTextStyle: navLabel.copyWith(color: colorScheme.onSurface),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton),
       filledButtonTheme: FilledButtonThemeData(style: primaryButton),
       outlinedButtonTheme: OutlinedButtonThemeData(

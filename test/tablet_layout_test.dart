@@ -161,6 +161,30 @@ void main() {
       }
     });
 
+    testWidgets('beş öğe dar telefonda ve büyük yazıda tek satırda, taşmadan sığar', (tester) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const cases = [
+        (Size(320, 568), 1.0),
+        (Size(360, 640), 1.15),
+        (Size(360, 640), 1.3),
+        (Size(390, 844), 1.3),
+        (phoneLandscape, 2.0), // yan çubuk: beş öğe kısa yüksekliğe sığmalı
+      ];
+      for (final (size, scale) in cases) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await pumpApp(tester, size, MainLayout(key: ValueKey((size, scale))));
+        await tester.pump(const Duration(milliseconds: 500));
+        final reason = '${sizeName(size)}, yazı ölçeği $scale';
+        expect(tester.takeException(), isNull, reason: reason);
+        final nav = find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail);
+        double height(String text) => tester.getSize(find.descendant(of: nav, matching: find.text(text))).height;
+        // Uzun etiketler de en kısa etiketle aynı yükseklikte: alt satıra kaymamış
+        for (final text in ['Bugün', 'Kütüphane', 'Soru ekle', 'Ormanım']) {
+          expect(height(text), height('Odak'), reason: '$text, $reason');
+        }
+      }
+    });
+
     testWidgets('yatay telefonda ve yatay tablette solda', (tester) async {
       for (final size in const [phoneLandscape, tablet10Landscape]) {
         await pumpApp(tester, size, const MainLayout());
@@ -182,7 +206,7 @@ void main() {
       tester.view.physicalSize = phoneLandscape;
       await tester.pump();
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, MainLayout.focusTab);
+      expect(find.byType(FocusPage), findsOneWidget); // görünen sekme hâlâ Odak
       expect(identical(tester.state(focusPage), focusState), isTrue);
       expect(identical(tester.state(homePage), homeState), isTrue);
     });
@@ -261,12 +285,39 @@ void main() {
     });
   });
 
-  testWidgets('tablette "+" düğmesi sağ altta ve yazılı', (tester) async {
-    await pumpApp(tester, tablet10, const HomePage());
-    expect(find.widgetWithText(FloatingActionButton, 'Soru ekle'), findsOneWidget);
-    await pumpApp(tester, const Size(390, 844), const HomePage());
-    expect(find.widgetWithText(FloatingActionButton, 'Soru ekle'), findsNothing);
-    expect(find.byTooltip('Soru ekle'), findsOneWidget);
+  group('"Soru ekle" gezinme çubuğunun ortasında', () {
+    testWidgets('Bugün sayfasında içeriği örten yüzen düğme yok', (tester) async {
+      for (final size in const [Size(390, 844), tablet10]) {
+        await pumpApp(tester, size, const HomePage());
+        expect(find.byType(FloatingActionButton), findsNothing, reason: sizeName(size));
+      }
+    });
+
+    testWidgets('Kütüphane ile Odak arasında; sekme değiştirmeden soru ekleme sayfasını açar', (tester) async {
+      // Alt çubuk (dikey telefon, dikey tablet) ve yan çubuk (yatay telefon)
+      for (final size in const [Size(390, 844), tablet10, phoneLandscape]) {
+        await pumpApp(tester, size, MainLayout(key: ValueKey(size), initialIndex: MainLayout.libraryTab));
+        // Sayfa başlığı da "Kütüphane"; etiketler yalnızca çubukta aranır
+        final nav = find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail);
+        Finder label(String text) => find.descendant(of: nav, matching: find.text(text));
+        final add = label('Soru ekle');
+        expect(add, findsOneWidget, reason: sizeName(size));
+        final vertical = size.height > size.width;
+        double along(Finder f) => vertical ? tester.getCenter(f).dx : tester.getCenter(f).dy;
+        expect(along(add), greaterThan(along(label('Kütüphane'))), reason: sizeName(size));
+        expect(along(add), lessThan(along(label('Odak'))), reason: sizeName(size));
+
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.byType(AddQuestionPage), findsOneWidget, reason: sizeName(size));
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(AddQuestionPage), findsNothing, reason: sizeName(size));
+        expect(find.byType(AllQuestionsPage), findsOneWidget, reason: sizeName(size)); // hâlâ Kütüphane
+        expect(find.byType(HomePage), findsNothing, reason: sizeName(size));
+      }
+    });
   });
 
   group('Kütüphane ızgarası', () {

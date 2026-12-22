@@ -100,7 +100,7 @@ class CenteredScrollView extends StatelessWidget {
 }
 
 /// MaterialApp.builder için: geniş pencerede yüzen SnackBar ekranın bir ucundan öbürüne uzanıp
-/// yan gezinme çubuğuna ve "Soru ekle" düğmesine binmesin, ortada [kSnackBarWidth] genişlikte dursun.
+/// yan gezinme çubuğuna ve sağ alttaki düğmeye binmesin, ortada [kSnackBarWidth] genişlikte dursun.
 /// Genişlik temaya sabit yazılamaz (dar telefonda taşar), pencereye göre burada verilir. Theme her
 /// zaman sarılır: dönünce ağacın şekli değişip açık sayfalar sıfırlanmasın.
 Widget withAdaptiveSnackBars(BuildContext context, Widget? child) {

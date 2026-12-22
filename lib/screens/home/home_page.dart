@@ -73,7 +73,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= kMediumWidth;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Bugün'),
@@ -149,29 +148,15 @@ class _HomePageState extends State<HomePage> {
                     ),
                     top: 24,
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 96)), // "+" düğmesi son satıra binmesin
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
                 ],
               );
             });
           },
         ),
       ),
-      // Telefonda ortada yuvarlak düğme; geniş ekranda ortadaki kartların üstüne binmesin diye
-      // sağ altta, yazılı
-      floatingActionButtonLocation: wide ? FloatingActionButtonLocation.endFloat : FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: wide
-          ? FloatingActionButton.extended(
-              heroTag: null, // kütüphane sekmesinin düğmesiyle aynı ağaçta; ikisi aynı etiketi paylaşamaz
-              onPressed: _openAddQuestion,
-              icon: const Icon(Icons.add),
-              label: const Text('Soru ekle'),
-            )
-          : FloatingActionButton(
-              heroTag: null,
-              tooltip: 'Soru ekle', // ekran okuyucu için ad
-              onPressed: _openAddQuestion,
-              child: const Icon(Icons.add, size: 32),
-            ),
+      // "Soru ekle" burada yüzen düğme değil, gezinme çubuğunda (MainLayout): yüzen düğme
+      // telefonda kaydırılan kartların yazısını örtüyordu
     );
   }
 

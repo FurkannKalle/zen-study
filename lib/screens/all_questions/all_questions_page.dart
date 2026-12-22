@@ -151,8 +151,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
           ),
         if (_isSelectionMode)
           TextButton(onPressed: _toggleSelectAll, child: const Text('Tümünü seç'))
-        else if (!_isSearching) ...[
-          IconButton(tooltip: 'Soru ekle', icon: const Icon(Icons.add_photo_alternate_outlined), onPressed: _openAddQuestion),
+        else if (!_isSearching)
+          // Soru ekleme gezinme çubuğunun ortasında (MainLayout); burada ikinci bir düğme yok
           TextButton(
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -160,7 +160,6 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
             },
             child: const Text('Seç'),
           ),
-        ],
         const SizedBox(width: 8),
       ],
     );

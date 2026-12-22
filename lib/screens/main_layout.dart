@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
@@ -7,10 +8,13 @@ import '../core/responsive.dart';
 import '../core/tab_back_handler.dart';
 import '../providers/question_provider.dart';
 import '../services/notification_service.dart';
+import 'add_question/add_question_page.dart';
 import 'all_questions/all_questions_page.dart';
 import 'home/home_page.dart';
 import 'home/focus_page.dart';
 import 'home/stats_page.dart';
+
+typedef _Tab = ({IconData icon, IconData selectedIcon, String label});
 
 class MainLayout extends StatefulWidget {
   static const int todayTab = 0;
@@ -89,7 +93,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     _selectTab(index);
   }
 
-  static final List<({IconData icon, IconData selectedIcon, String label})> _tabs = [
+  static final List<_Tab> _tabs = [
     (icon: Icons.today_outlined, selectedIcon: Icons.today, label: 'Bugün'),
     (icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book, label: 'Kütüphane'),
     (icon: Icons.timer_outlined, selectedIcon: Icons.timer, label: 'Odak'),
@@ -108,6 +112,39 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         _selectedIndex = index;
         _visited.add(index);
       });
+
+  // Çubuğun ortasındaki "Soru ekle" sekme değildir: soru ekleme sayfasını açar, seçili sekme
+  // değişmez. Yüzen düğme telefonda kaydırılan içeriğin üstüne biniyordu. Çubuktaki sıra:
+  // Bugün, Kütüphane, Soru ekle, Odak, Ormanım; bu yüzden çubuk sırası sekme sırası değildir.
+  static const int _addSlot = 2;
+  static int _slotOf(int tab) => tab < _addSlot ? tab : tab + 1;
+
+  void _onDestinationSelected(int slot) {
+    if (slot == _addSlot) {
+      _openAddQuestion();
+      return;
+    }
+    _selectTab(slot < _addSlot ? slot : slot - 1);
+  }
+
+  void _openAddQuestion() {
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(MaterialPageRoute(builder: (context) => const AddQuestionPage()));
+  }
+
+  // Etiketler tek satırda kalsın: alt çubukta yazı büyütmesi, en uzun etiket ("Kütüphane",
+  // 1,0 ölçekte yaklaşık 62 dp) öğe genişliğine sığdığı kadar uygulanır. Yan çubukta Material'ın
+  // alt çubuktaki sınırı (1,3): beş öğe yatay telefonun kısa yüksekliğine sığsın.
+  static const double _longestLabelWidth = 62;
+  static const double _railMaxTextScale = 1.3;
+
+  /// Sekme simgelerinden ayrılsın diye dolu: uygulamanın ana eylemi
+  static Widget _addIcon(ColorScheme colorScheme) => Container(
+        width: 48,
+        height: 32,
+        decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(16)),
+        child: Icon(Icons.add, color: colorScheme.onPrimary),
+      );
 
   final GlobalKey _pagesKey = GlobalKey();
 
@@ -165,21 +202,21 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           body: useRail
               ? Row(
                   children: [
-                    NavigationRail(
-                      selectedIndex: _selectedIndex,
-                      onDestinationSelected: _selectTab,
-                      labelType: NavigationRailLabelType.all,
-                      groupAlignment: 0, // dikeyde ortada: yatay telefonda başparmağa yakın
-                      backgroundColor: colorScheme.surface,
-                      indicatorColor: colorScheme.secondaryContainer,
-                      destinations: [
-                        for (final tab in _tabs)
-                          NavigationRailDestination(
-                            icon: Icon(tab.icon),
-                            selectedIcon: Icon(tab.selectedIcon),
-                            label: Text(tab.label),
-                          ),
-                      ],
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _railMaxTextScale,
+                      child: NavigationRail(
+                        selectedIndex: _slotOf(_selectedIndex),
+                        onDestinationSelected: _onDestinationSelected,
+                        labelType: NavigationRailLabelType.all,
+                        groupAlignment: 0, // dikeyde ortada: yatay telefonda başparmağa yakın
+                        backgroundColor: colorScheme.surface,
+                        indicatorColor: colorScheme.secondaryContainer,
+                        destinations: [
+                          for (final tab in _tabs.take(_addSlot)) _railDestination(tab),
+                          NavigationRailDestination(icon: _addIcon(colorScheme), label: const Text('Soru ekle')),
+                          for (final tab in _tabs.skip(_addSlot)) _railDestination(tab),
+                        ],
+                      ),
                     ),
                     VerticalDivider(width: 1, thickness: 1, color: colorScheme.outlineVariant),
                     // Çentik / sistem çubuğu payını soldaki çubuk karşıladı; sayfalar bir daha eklemesin.
@@ -194,18 +231,28 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
               : pages,
           bottomNavigationBar: useRail
               ? null
-              : NavigationBar(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _selectTab,
-                  backgroundColor: colorScheme.surface,
-                  indicatorColor: colorScheme.secondaryContainer,
-                  destinations: [
-                    for (final tab in _tabs)
-                      NavigationDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selectedIcon), label: tab.label),
-                  ],
+              : MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: math.max(1.0, MediaQuery.sizeOf(context).width / (_tabs.length + 1) / _longestLabelWidth),
+                  child: NavigationBar(
+                    selectedIndex: _slotOf(_selectedIndex),
+                    onDestinationSelected: _onDestinationSelected,
+                    backgroundColor: colorScheme.surface,
+                    indicatorColor: colorScheme.secondaryContainer,
+                    destinations: [
+                      for (final tab in _tabs.take(_addSlot)) _barDestination(tab),
+                      NavigationDestination(icon: _addIcon(colorScheme), label: 'Soru ekle'),
+                      for (final tab in _tabs.skip(_addSlot)) _barDestination(tab),
+                    ],
+                  ),
                 ),
         );
       }),
     );
   }
+
+  static NavigationDestination _barDestination(_Tab tab) =>
+      NavigationDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selectedIcon), label: tab.label);
+
+  static NavigationRailDestination _railDestination(_Tab tab) =>
+      NavigationRailDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selectedIcon), label: Text(tab.label));
 }
