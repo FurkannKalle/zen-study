@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:soru_takip_uygulamasi/screens/home/focus_page.dart';
 
 void main() {
@@ -34,4 +35,44 @@ void main() {
       expect(tester.getRect(find.text('Odaklanmaya başla')).bottom, lessThanOrEqualTo(size.height));
     });
   }
+
+  group('nefes', () {
+    Future<void> startBreathing(WidgetTester tester, {bool reduceMotion = false}) async {
+      // Bildirim izni sorulmuş sayılır: izin penceresi testin konusu değil
+      SharedPreferences.setMockInitialValues({'notification_permission_asked': true});
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        // Sistemde "Animasyonları kaldır" açık gibi
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
+        home: const FocusPage(),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Odaklanmaya başla'));
+      await tester.pump(); // izin kontrolü
+      await tester.pump(); // nefesin ilk karesi
+    }
+
+    testWidgets('yazı dairenin ritmine eşlik eder: büyürken "Nefes al", küçülürken "Nefes ver"', (tester) async {
+      await startBreathing(tester);
+      expect(find.text('Nefes al'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2700));
+      await tester.pump(const Duration(milliseconds: 450)); // yazının geçişi
+      expect(find.text('Nefes ver'), findsOneWidget);
+      expect(find.text('Nefes al'), findsNothing);
+      await tester.pumpWidget(const SizedBox()); // seans başlamadan kapat (5 sn'lik zamanlayıcı iptal olur)
+    });
+
+    testWidgets('animasyonlar kapalıyken daire durur, yazı sabit kalır', (tester) async {
+      await startBreathing(tester, reduceMotion: true);
+      await tester.pumpAndSettle(); // sonsuz animasyon olsaydı burada zaman aşımı olurdu
+      expect(find.text('Derin bir nefes al.'), findsOneWidget);
+      expect(find.text('Seans birazdan başlıyor.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
 }

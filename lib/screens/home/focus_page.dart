@@ -225,16 +225,24 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     return SafeArea(
       top: false,
       child: LayoutBuilder(builder: (context, constraints) {
-        if (breathing != null) return column([breathing], constraints);
-        if (isWideLandscape(constraints.biggest)) {
-          return Row(
-            children: [
-              Expanded(child: LayoutBuilder(builder: (context, area) => column(timerPart, area))),
-              Expanded(child: withActions(controls)),
-            ],
+        final Widget body;
+        if (breathing != null) {
+          body = KeyedSubtree(key: const ValueKey('breathing'), child: column([breathing], constraints));
+        } else if (isWideLandscape(constraints.biggest)) {
+          body = KeyedSubtree(
+            key: const ValueKey('timer'),
+            child: Row(
+              children: [
+                Expanded(child: LayoutBuilder(builder: (context, area) => column(timerPart, area))),
+                Expanded(child: withActions(controls)),
+              ],
+            ),
           );
+        } else {
+          body = KeyedSubtree(key: const ValueKey('timer'), child: withActions([...timerPart, ...controls]));
         }
-        return withActions([...timerPart, ...controls]);
+        // Nefes ekranı ile sayaç birbirine solarak geçer (ekran dönünce geçiş olmaz: anahtar aynı)
+        return AnimatedSwitcher(duration: motion(context, const Duration(milliseconds: 400)), child: body);
       }),
     );
   }
@@ -328,8 +336,14 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
 
         final Color textColor = Theme.of(context).colorScheme.onSurface;
 
-        return Scaffold(
-          backgroundColor: bgColor,
+        // Odak ile mola arasında zemin rengi yumuşakça değişir (üst çubuk saydam; sayfa her karede kurulmaz)
+        return TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: bgColor),
+          duration: motion(context, const Duration(milliseconds: 700)),
+          curve: Curves.easeInOut,
+          builder: (context, color, child) => ColoredBox(color: color ?? bgColor, child: child),
+          child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
             title: Text(focusService.isBreakTime ? 'Mola' : 'Odak'),
             actions: [
@@ -368,13 +382,32 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         },
                       ),
                       const SizedBox(height: 60),
+                      // Yazı dairenin ritmine eşlik eder: büyürken "Nefes al", küçülürken "Nefes ver"
+                      // (animasyonlar kapalıysa daire durur, yazı sabit kalır)
+                      AnimatedBuilder(
+                        animation: _breatheController,
+                        builder: (context, _) {
+                          final String cue;
+                          if (!_breatheController.isAnimating) {
+                            cue = 'Derin bir nefes al.';
+                          } else {
+                            cue = _breatheController.status == AnimationStatus.reverse ? 'Nefes ver' : 'Nefes al';
+                          }
+                          return AnimatedSwitcher(
+                            duration: motion(context, const Duration(milliseconds: 400)),
+                            child: Text(
+                              cue,
+                              key: ValueKey(cue),
+                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.4, color: textColor),
+                              textAlign: TextAlign.center,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 4),
                       Text(
-                        "Derin bir nefes al.\nSeans birazdan başlıyor.",
-                        style: TextStyle(
-                          fontSize: 18,
-                          height: 1.4,
-                          color: textColor,
-                        ),
+                        'Seans birazdan başlıyor.',
+                        style: TextStyle(fontSize: 16, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
@@ -479,10 +512,21 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                                 duration: motion(context, const Duration(milliseconds: 900)),
                                 curve: Curves.easeInOut,
                                 builder: (context, size, child) => Transform.scale(scale: size / plantMax, child: child),
-                                child: Icon(
-                                  showCoffee ? Icons.coffee : focusService.plantIcon,
-                                  size: plantMax,
-                                  color: showCoffee ? primaryColor : _getTreeColor(focusService, context),
+                                // Süre eşiği geçince (Filiz → Fidan → Ağaç) ya da molada kahveye geçerken
+                                // yeni ikon hafifçe büyüyerek gelir
+                                child: AnimatedSwitcher(
+                                  duration: motion(context, const Duration(milliseconds: 220)),
+                                  switchInCurve: Curves.easeOut,
+                                  transitionBuilder: (child, animation) => FadeTransition(
+                                    opacity: animation,
+                                    child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(animation), child: child),
+                                  ),
+                                  child: Icon(
+                                    showCoffee ? Icons.coffee : focusService.plantIcon,
+                                    key: ValueKey(showCoffee ? Icons.coffee : focusService.plantIcon),
+                                    size: plantMax,
+                                    color: showCoffee ? primaryColor : _getTreeColor(focusService, context),
+                                  ),
                                 ),
                               ),
                             ],
@@ -526,7 +570,10 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         activeColor: primaryColor,
                         inactiveColor: textColor.withValues(alpha: 0.2),
                         onChanged: (val) {
+                          final before = focusService.plantIcon;
                           focusService.setDuration(val.toInt());
+                          // Bitki eşiği geçilince hafif bir tık: seçimin anlamı elde de hissedilsin
+                          if (focusService.plantIcon != before) HapticFeedback.selectionClick();
                         },
                       ),
                     ],
@@ -658,7 +705,8 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
           ),
         ],
       ),
-    );
+          ),
+        );
       },
     );
   }
