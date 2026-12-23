@@ -156,6 +156,28 @@ void main() {
     expect(find.text('6 gün'), findsNothing);
   });
 
+  testWidgets('animasyonlar kapalıyken kart türü değişince boy anında değişir, hata vermez', (tester) async {
+    SharedPreferences.setMockInitialValues({'selectedExam': 'YKS', 'notifications_enabled': false});
+    final provider = await pumpHome(
+      tester,
+      [due(1)],
+      [due(1)],
+      wrap: (home) => Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: home,
+        ),
+      ),
+    );
+    expect(find.text('1 soru'), findsOneWidget);
+
+    // Son tekrar bitti: bekleyen kart yerini daha kısa "bitti" kartına bırakır
+    provider.setQuestionsForTest(all: [due(1)]);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('1 soru'), findsNothing);
+  });
+
   testWidgets('bugünün dairesi tekrar ekranı açıkken beklemede kalır, sayfa görününce dolar', (tester) async {
     SharedPreferences.setMockInitialValues({'selectedExam': 'YKS', 'notifications_enabled': false});
     // Üstte tekrar ekranı açıkken alttaki sayfanın animasyonları durur (TickerMode kapalı)

@@ -192,19 +192,23 @@ class _HomePageState extends State<HomePage> {
   /// Kart türü değişince (ör. son tekrar bitti) kartlar solarak yer değiştirir, boy farkı kayarak kapanır
   Widget _animatedTodayCard(BuildContext context, QuestionProvider provider) {
     final duration = motion(context, const Duration(milliseconds: 300));
+    final switcher = AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: Curves.easeOutCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      child: _buildTodayCard(context, provider),
+    );
+    // AnimatedSize sıfır süreyle yerleşim sırasında kendini yeniden kirletir (debug'da hata);
+    // animasyonlar kapalıyken boy zaten anında değişir
+    if (duration == Duration.zero) return switcher;
     return AnimatedSize(
       duration: duration,
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: duration,
-        switchInCurve: Curves.easeOutCubic,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topCenter,
-          children: [...previous, ?current],
-        ),
-        child: _buildTodayCard(context, provider),
-      ),
+      child: switcher,
     );
   }
 
