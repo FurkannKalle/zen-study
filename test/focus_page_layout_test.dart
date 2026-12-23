@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:soru_takip_uygulamasi/screens/home/focus_page.dart';
+import 'package:soru_takip_uygulamasi/services/focus_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,22 +37,53 @@ void main() {
     });
   }
 
+  Future<void> pumpFocus(WidgetTester tester, {bool reduceMotion = false}) async {
+    // Bildirim izni sorulmuş sayılır: izin penceresi testin konusu değil
+    SharedPreferences.setMockInitialValues({'notification_permission_asked': true});
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      // Sistemde "Animasyonları kaldır" açık gibi
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+        child: child!,
+      ),
+      home: const FocusPage(),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  group('seans tamamlanınca', () {
+    // Halkanın arkasındaki ışık (konfeti yerine)
+    final glow = find.byWidgetPredicate(
+      (w) => w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).gradient is RadialGradient,
+    );
+
+    testWidgets('halkanın arkasında bir kez ışık yayılır, sonra söner', (tester) async {
+      await pumpFocus(tester);
+      expect(glow, findsNothing);
+      FocusService.instance.completedFocusCount.value++;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(glow, findsOneWidget);
+      await tester.pumpAndSettle(); // tek seferlik: biter
+      expect(glow, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('animasyonlar kapalıyken ışık oynamaz', (tester) async {
+      await pumpFocus(tester, reduceMotion: true);
+      FocusService.instance.completedFocusCount.value++;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(glow, findsNothing);
+    });
+  });
+
   group('nefes', () {
     Future<void> startBreathing(WidgetTester tester, {bool reduceMotion = false}) async {
-      // Bildirim izni sorulmuş sayılır: izin penceresi testin konusu değil
-      SharedPreferences.setMockInitialValues({'notification_permission_asked': true});
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        // Sistemde "Animasyonları kaldır" açık gibi
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
-          child: child!,
-        ),
-        home: const FocusPage(),
-      ));
-      await tester.pump(const Duration(seconds: 1));
+      await pumpFocus(tester, reduceMotion: reduceMotion);
       await tester.tap(find.text('Odaklanmaya başla'));
       await tester.pump(); // izin kontrolü
       await tester.pump(); // nefesin ilk karesi

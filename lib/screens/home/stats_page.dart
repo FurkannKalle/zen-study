@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:confetti/confetti.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_colors.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../core/turkish_text.dart';
 import '../../models/question_model.dart';
@@ -11,6 +11,7 @@ import '../../services/stats_service.dart';
 import '../../providers/question_provider.dart';
 import '../review/review_page.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/fade_slide_in.dart';
 import '../../widgets/settings_button.dart';
 import '../../widgets/study_calendar.dart';
 
@@ -74,28 +75,6 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  late ConfettiController _confettiController;
-  bool _hasPlayedConfetti = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _confettiController = ConfettiController(duration: const Duration(seconds: 3));
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
-  }
-
-  void _checkGoalAndPlayConfetti(double progress) {
-    if (progress >= 1.0 && !_hasPlayedConfetti) {
-      _hasPlayedConfetti = true;
-      _confettiController.play();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -128,60 +107,38 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Widget _buildZenFocusTab(BuildContext context) {
-    return Stack(
-      children: [
-        ListenableBuilder(
-          listenable: StatsService.instance,
-          builder: (context, child) {
-            final stats = StatsService.instance;
-            
-            double progress = stats.currentWeekFocusMinutes / stats.weeklyGoalMinutes;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-               _checkGoalAndPlayConfetti(progress);
-            });
+    return ListenableBuilder(
+      listenable: StatsService.instance,
+      builder: (context, child) {
+        final stats = StatsService.instance;
+        final progress = stats.currentWeekFocusMinutes / stats.weeklyGoalMinutes;
 
-            // Tablette kartlar ortada, okunaklı genişlikte
-            return CenteredScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildZenRank(context, stats),
-                  const SizedBox(height: 16),
-                  _buildWeeklyGoalCard(context, stats, progress),
-                  const SizedBox(height: 16),
-                  _buildSummaryCards(context, stats),
-                  const SizedBox(height: 16),
-                  _buildSubjectChart(context, stats),
-                  const SizedBox(height: 16),
-                  _buildDailyBarChart(context, stats),
-                  const SizedBox(height: 16),
-                  StudyCalendar(minutesByDay: stats.focusMinutesByDay),
-                  const SizedBox(height: 16),
-                  _buildPersonalForest(context, stats),
-                  const SizedBox(height: 16),
-                  _buildInsight(context, stats.smartInsight),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            );
-          },
-        ),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConfettiWidget(
-            confettiController: _confettiController,
-            blastDirectionality: BlastDirectionality.explosive,
-            shouldLoop: false,
-            colors: [
-              Theme.of(context).colorScheme.primary,
-              Theme.of(context).colorScheme.secondary,
-              AppColors.of(context).easy,
-              AppColors.of(context).streak,
+        // Tablette kartlar ortada, okunaklı genişlikte
+        return CenteredScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildZenRank(context, stats),
+              const SizedBox(height: 16),
+              _buildWeeklyGoalCard(context, stats, progress),
+              const SizedBox(height: 16),
+              _buildSummaryCards(context, stats),
+              const SizedBox(height: 16),
+              _buildSubjectChart(context, stats),
+              const SizedBox(height: 16),
+              _buildDailyBarChart(context, stats),
+              const SizedBox(height: 16),
+              StudyCalendar(minutesByDay: stats.focusMinutesByDay),
+              const SizedBox(height: 16),
+              _buildPersonalForest(context, stats),
+              const SizedBox(height: 16),
+              _buildInsight(context, stats.smartInsight),
+              const SizedBox(height: 24),
             ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -259,27 +216,38 @@ class _StatsPageState extends State<StatsPage> {
           const SizedBox(height: 16),
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: clampedProgress,
-              minHeight: 12,
-              backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
+            // İlk görünüşte boştan dolar, sonraki seanslarda yeni değerine akar
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: clampedProgress),
+              duration: motion(context, const Duration(milliseconds: 800)),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 12,
+                backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
+              ),
             ),
           ),
-          if (isCompleted) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(Icons.check_circle, size: 20, color: colorScheme.primary),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    'Haftalık hedefini tamamladın',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colorScheme.primary),
-                  ),
+          // Hedef tamamlanınca: konfeti yerine çubuk dolduktan sonra sakin bir satır
+          if (isCompleted)
+            FadeSlideIn(
+              delay: const Duration(milliseconds: 600),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle, size: 20, color: colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Haftalık hedefini tamamladın',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ],
         ],
       ),
     );

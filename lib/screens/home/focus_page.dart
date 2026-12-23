@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'package:confetti/confetti.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show ValueListenable, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/app_colors.dart';
 import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../core/tab_back_handler.dart';
@@ -28,7 +26,6 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
   bool _isBreathing = false;
   bool isScratchpadActive = false;
   Timer? _breathTimer;
-  late final ConfettiController _confettiController;
 
   @override
   void initState() {
@@ -38,7 +35,6 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
       CurvedAnimation(parent: _breatheController, curve: Curves.easeInOut),
     );
     WidgetsBinding.instance.addObserver(this);
-    _confettiController = ConfettiController(duration: const Duration(seconds: 2));
     FocusService.instance.completedFocusCount.addListener(_onFocusCompleted);
   }
 
@@ -48,7 +44,6 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     FocusService.instance.completedFocusCount.removeListener(_onFocusCompleted);
     _breathTimer?.cancel();
     _breatheController.dispose();
-    _confettiController.dispose();
     super.dispose();
   }
 
@@ -60,11 +55,10 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     return true;
   }
 
-  // Seans başarıyla bitti: kısa bir kutlama (ağaç ormana eklendi)
+  // Seans başarıyla bitti (ağaç ormana eklendi): titreşim; görsel kutlama halkanın _CompletionGlow'unda
   void _onFocusCompleted() {
     if (!mounted) return;
     HapticFeedback.heavyImpact();
-    _confettiController.play();
   }
 
   @override
@@ -483,7 +477,11 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                     final plantSize = ((showCoffee ? 120.0 : _getTreeSize(focusService)) * plantScale).roundToDouble();
                     return Column(
                       children: [
-                        SizedBox(
+                        // Seans tamamlanınca halkanın arkasından bir kez yumuşak bir ışık yayılır
+                        _CompletionGlow(
+                          trigger: focusService.completedFocusCount,
+                          color: primaryColor,
+                          child: SizedBox(
                           width: ringSize,
                           height: ringSize,
                           child: Stack(
@@ -531,6 +529,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                               ),
                             ],
                           ),
+                        ),
                         ),
                         SizedBox(height: short ? 12 : 24),
                         Text(
@@ -685,16 +684,6 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                 ],
               ),
 
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConfettiWidget(
-              confettiController: _confettiController,
-              blastDirectionality: BlastDirectionality.explosive,
-              shouldLoop: false,
-              colors: [primaryColor, Theme.of(context).colorScheme.secondary, AppColors.of(context).easy, AppColors.of(context).streak],
-            ),
-          ),
-
           ScratchpadOverlay(
             isVisible: isScratchpadActive,
             onClose: () {
@@ -706,6 +695,102 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
         ],
       ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Seans tamamlanınca bir kez: halkanın arkasından yumuşak bir ışık yayılıp söner, halka ve bitki
+/// hafifçe büyüyüp yerine oturur (konfeti yerine, uygulamanın sakin diliyle). Sayfa görünmüyorsa
+/// (başka sekme, uygulama donmuşken biten seans) ya da animasyonlar kapalıysa oynamaz.
+class _CompletionGlow extends StatefulWidget {
+  final ValueListenable<int> trigger;
+  final Color color;
+  final Widget child;
+
+  const _CompletionGlow({required this.trigger, required this.color, required this.child});
+
+  @override
+  State<_CompletionGlow> createState() => _CompletionGlowState();
+}
+
+class _CompletionGlowState extends State<_CompletionGlow> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  // Işık halkanın boyunda belirir, dışa doğru genişleyerek söner
+  static final Animatable<double> _glowScale = Tween(begin: 0.9, end: 1.4).chain(CurveTween(curve: Curves.easeOutCubic));
+  static final Animatable<double> _glowOpacity = TweenSequence([
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 20),
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeIn)), weight: 80),
+  ]);
+  // Halka ve bitki: %5 büyür, yerine oturur
+  static final Animatable<double> _settle = TweenSequence([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.05).chain(CurveTween(curve: Curves.easeOut)), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 1.05, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 70),
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.trigger.addListener(_play);
+  }
+
+  @override
+  void didUpdateWidget(_CompletionGlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trigger != widget.trigger) {
+      oldWidget.trigger.removeListener(_play);
+      widget.trigger.addListener(_play);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.trigger.removeListener(_play);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _play() {
+    if (!mounted || reduceMotion(context) || !TickerMode.valuesOf(context).enabled) return;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        // Yapı hep aynı (Stack + ölçek): halkanın içindeki geçişler kutlama başlarken sıfırlanmasın
+        final playing = _controller.isAnimating;
+        final t = _controller.value;
+        final glow = 0.32 * _glowOpacity.transform(t);
+        return Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (playing)
+              Positioned.fill(
+              child: IgnorePointer(
+                child: Transform.scale(
+                  scale: _glowScale.transform(t),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      // Kenara doğru aynı rengin saydamına söner (saydam siyaha değil)
+                      gradient: RadialGradient(
+                        colors: [widget.color.withValues(alpha: 0), widget.color.withValues(alpha: glow), widget.color.withValues(alpha: 0)],
+                        stops: const [0.45, 0.8, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Transform.scale(key: const ValueKey('settle'), scale: playing ? _settle.transform(t) : 1.0, child: child),
+          ],
         );
       },
     );
