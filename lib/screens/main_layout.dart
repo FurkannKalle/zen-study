@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
+import '../core/motion.dart';
 import '../core/responsive.dart';
 import '../core/tab_back_handler.dart';
 import '../providers/question_provider.dart';
@@ -29,8 +30,16 @@ class MainLayout extends StatefulWidget {
   State<MainLayout> createState() => _MainLayoutState();
 }
 
-class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
+class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late int _selectedIndex;
+  // Sekme değişince yeni sekme kısa bir solmayla gelir (Material 3'ün gezinme çubuğu önerisi);
+  // sekmeler IndexedStack'te kalır, durumları korunur
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: 1,
+  );
+  late final Animation<double> _tabOpacity = CurvedAnimation(parent: _tabFade, curve: Curves.easeOut);
   // Sekmeler ilk açıldığında kurulur (açılışta kütüphanenin küçük resimleri boşuna çözülmesin),
   // sonra durumları korunur
   late final Set<int> _visited;
@@ -60,6 +69,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _widgetClicks?.cancel();
     _focusNotificationTaps?.cancel();
+    _tabFade.dispose();
     super.dispose();
   }
 
@@ -108,10 +118,19 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     StatsPage(key: _pageKeys[MainLayout.forestTab]),
   ];
 
-  void _selectTab(int index) => setState(() {
-        _selectedIndex = index;
-        _visited.add(index);
-      });
+  void _selectTab(int index) {
+    if (index != _selectedIndex) {
+      if (reduceMotion(context)) {
+        _tabFade.value = 1;
+      } else {
+        _tabFade.forward(from: 0);
+      }
+    }
+    setState(() {
+      _selectedIndex = index;
+      _visited.add(index);
+    });
+  }
 
   // Çubuğun ortasındaki "Soru ekle" sekme değildir: soru ekleme sayfasını açar, seçili sekme
   // değişmez. Yüzen düğme telefonda kaydırılan içeriğin üstüne biniyordu. Çubuktaki sıra:
@@ -184,17 +203,20 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       child: Builder(builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
         // Anahtar: ekran dönüp çubuk alttan yana geçince sekmeler yeniden kurulmasın (durumları korunur)
-        final pages = IndexedStack(
+        final pages = FadeTransition(
           key: _pagesKey,
-          index: _selectedIndex,
-          children: [
-            for (var i = 0; i < _pages.length; i++)
-              // Görünmeyen sekmede animasyon durur: hedef kutlaması sekme açılınca oynasın
-              TickerMode(
-                enabled: i == _selectedIndex,
-                child: _visited.contains(i) ? _pages[i] : const SizedBox.shrink(),
-              ),
-          ],
+          opacity: _tabOpacity,
+          child: IndexedStack(
+            index: _selectedIndex,
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                // Görünmeyen sekmede animasyon durur: hedef kutlaması sekme açılınca oynasın
+                TickerMode(
+                  enabled: i == _selectedIndex,
+                  child: _visited.contains(i) ? _pages[i] : const SizedBox.shrink(),
+                ),
+            ],
+          ),
         );
         // Yatay telefon ve tablette sekmeler solda: alt çubuk zaten kısa olan yüksekliği yemesin
         final useRail = isWideLandscape(MediaQuery.sizeOf(context));

@@ -249,6 +249,38 @@ void main() {
   });
 
   group('geri tuşu ve sekmeler', () {
+    testWidgets('yeni sekme kısa bir solmayla gelir; animasyonlar kapalıysa hemen', (tester) async {
+      double opacity() => tester
+          .widget<FadeTransition>(find.ancestor(of: find.byType(IndexedStack), matching: find.byType(FadeTransition)).first)
+          .opacity
+          .value;
+      for (final reduce in [false, true]) {
+        await pumpApp(
+          tester,
+          const Size(390, 844),
+          Builder(
+            key: ValueKey(reduce),
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: reduce),
+              child: const MainLayout(),
+            ),
+          ),
+        );
+        expect(opacity(), 1.0);
+        await tester.tap(find.text('Kütüphane'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.byType(AllQuestionsPage), findsOneWidget);
+        if (reduce) {
+          expect(opacity(), 1.0);
+        } else {
+          expect(opacity(), allOf(greaterThan(0.0), lessThan(1.0)));
+        }
+        await tester.pumpAndSettle();
+        expect(opacity(), 1.0);
+      }
+    });
+
     testWidgets('sekme ilk açıldığında kurulur', (tester) async {
       await pumpApp(tester, const Size(390, 844), const MainLayout());
       expect(find.byType(AllQuestionsPage, skipOffstage: false), findsNothing);
