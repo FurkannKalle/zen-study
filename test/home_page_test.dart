@@ -73,7 +73,12 @@ void main() {
         createdAt: DateTime(2026, 10, 1),
       );
 
-  Future<QuestionProvider> pumpHome(WidgetTester tester, List<Question> all, List<Question> dueQuestions) async {
+  Future<QuestionProvider> pumpHome(
+    WidgetTester tester,
+    List<Question> all,
+    List<Question> dueQuestions, {
+    Widget Function(Widget home)? wrap,
+  }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async => null);
     tester.view.physicalSize = const Size(390, 1600);
@@ -88,7 +93,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => streak),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: MaterialApp(theme: ThemeData(fontFamily: 'Quicksand'), home: const HomePage()),
+      child: MaterialApp(theme: ThemeData(fontFamily: 'Quicksand'), home: wrap?.call(const HomePage()) ?? const HomePage()),
     ));
     // Seri, test saatinin dışında yüklenen servisi bekler: hesaplandığını bildirene kadar gerçek zaman ilerlesin
     for (var i = 0; i < 200 && !streakReady; i++) {
@@ -149,5 +154,41 @@ void main() {
     await pumpHome(tester, [due(5)], [due(5)]);
     expect(find.text('Bir tekrar yap ya da bir odak seansı bitir, serin başlasın.'), findsOneWidget);
     expect(find.text('6 gün'), findsNothing);
+  });
+
+  testWidgets('bugünün dairesi tekrar ekranı açıkken beklemede kalır, sayfa görününce dolar', (tester) async {
+    SharedPreferences.setMockInitialValues({'selectedExam': 'YKS', 'notifications_enabled': false});
+    // Üstte tekrar ekranı açıkken alttaki sayfanın animasyonları durur (TickerMode kapalı)
+    final visible = ValueNotifier(true);
+    await pumpHome(
+      tester,
+      [due(1)],
+      [due(1)],
+      wrap: (home) => ValueListenableBuilder<bool>(
+        valueListenable: visible,
+        builder: (context, enabled, child) => TickerMode(enabled: enabled, child: child!),
+        child: home,
+      ),
+    );
+    final check = find.byIcon(Icons.check);
+    expect(check, findsNothing); // bu hafta henüz etkinlik yok
+
+    visible.value = false;
+    await tester.pump();
+    final streak = Provider.of<StreakProvider>(tester.element(find.byType(HomePage)), listen: false);
+    await tester.runAsync(streak.incrementDailyReview);
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump();
+    }
+    expect(check, findsNothing); // gizliyken dolmadı
+
+    visible.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(check, findsNothing); // tekrar ekranı kapanırken bekler
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(check, findsOneWidget);
+    expect(find.text('Bugün seriye eklendi.'), findsOneWidget);
   });
 }

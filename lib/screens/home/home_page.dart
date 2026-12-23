@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
@@ -116,7 +117,7 @@ class _HomePageState extends State<HomePage> {
               return CustomScrollView(
                 slivers: [
                   if (_countdownText(provider) case final countdown?) section(_buildCountdown(context, countdown), top: 0),
-                  section(_buildTodayCard(context, provider), top: 12),
+                  section(_animatedTodayCard(context, provider), top: 12),
                   if (due.isNotEmpty) ...[
                     section(Text('Bekleyen Sorular', style: Theme.of(context).textTheme.titleMedium), top: 24),
                     SliverPadding(
@@ -188,6 +189,25 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// Kart türü değişince (ör. son tekrar bitti) kartlar solarak yer değiştirir, boy farkı kayarak kapanır
+  Widget _animatedTodayCard(BuildContext context, QuestionProvider provider) {
+    final duration = motion(context, const Duration(milliseconds: 300));
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: Curves.easeOutCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        child: _buildTodayCard(context, provider),
+      ),
+    );
+  }
+
   /// Sayfanın tek ana kartı: bekleyen tekrar, biten gün, boş kütüphane ya da yükleme hatası
   Widget _buildTodayCard(BuildContext context, QuestionProvider provider) {
     final due = provider.dueQuestions;
@@ -225,6 +245,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildDueCard(BuildContext context, List<Question> due) {
     final colorScheme = Theme.of(context).colorScheme;
     return AppCard(
+      key: const ValueKey('due'), // sayı değişince değil, kart türü değişince geçiş olur
       color: colorScheme.primary,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Row(
@@ -269,6 +290,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildMessageCard(BuildContext context, {required IconData icon, required String title, required String body, Widget? action}) {
     final theme = Theme.of(context);
     return AppCard(
+      key: ValueKey(title),
       padding: const EdgeInsets.all(20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,7 +348,8 @@ class _HomePageState extends State<HomePage> {
               future: streak.getWeeklyActivity(),
               builder: (context, snapshot) => Row(
                 children: [
-                  for (final day in snapshot.data ?? _weeklySkeleton) Expanded(child: _buildWeekDay(context, day)),
+                  for (final day in snapshot.data ?? _weeklySkeleton)
+                    Expanded(child: _buildWeekDay(context, day, placeholder: snapshot.data == null)),
                 ],
               ),
             ),
@@ -336,7 +359,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildWeekDay(BuildContext context, Map<String, dynamic> day) {
+  Widget _buildWeekDay(BuildContext context, Map<String, dynamic> day, {required bool placeholder}) {
     final colorScheme = Theme.of(context).colorScheme;
     final isToday = day['isToday'] as bool;
     final count = day['count'] as int;
@@ -355,19 +378,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active ? colorScheme.primary : Colors.transparent,
-            border: Border.all(
-              color: active || isToday ? colorScheme.primary : colorScheme.outlineVariant,
-              width: 1.5,
-            ),
-          ),
-          child: active ? Icon(Icons.check, size: 16, color: colorScheme.onPrimary) : null,
-        ),
+        _WeekDayDot(active: active, isToday: isToday, placeholder: placeholder),
         const SizedBox(height: 6),
         // Yalnızca odak seansı yapılan gün de seriye sayılır; neden işaretli olduğu görünsün
         FittedBox(
@@ -513,6 +524,101 @@ class _HomePageState extends State<HomePage> {
         ),
         trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
       ),
+    );
+  }
+}
+
+/// Haftanın bir gününün dairesi. Gün etkinleşince (o günün ilk tekrarı ya da odak seansı) daire dolar
+/// ve onay işareti belirir. Bu çoğunlukla tekrar ekranı açıkken olur; alttaki sayfanın animasyonları o
+/// sırada durur (TickerMode kapalı), bu yüzden dolma sayfa yeniden göründüğünde oynatılır.
+/// Yükleme yer tutucusundan gelen ilk veri ve günün boşalması animasyonsuzdur.
+class _WeekDayDot extends StatefulWidget {
+  final bool active;
+  final bool isToday;
+  final bool placeholder;
+
+  const _WeekDayDot({required this.active, required this.isToday, required this.placeholder});
+
+  @override
+  State<_WeekDayDot> createState() => _WeekDayDotState();
+}
+
+class _WeekDayDotState extends State<_WeekDayDot> with SingleTickerProviderStateMixin {
+  // İlk ~0,3 sn bekler: tekrar ekranı kapanırken dolma onun altında kalmasın
+  static const _fillCurve = Interval(0.4, 1, curve: Curves.easeOutCubic);
+  static const _checkCurve = Interval(0.55, 1, curve: Curves.easeOutBack);
+
+  late final AnimationController _fill = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+    value: widget.active ? 1 : 0,
+  );
+  bool _pending = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _playIfVisible();
+  }
+
+  @override
+  void didUpdateWidget(_WeekDayDot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active == oldWidget.active) return;
+    if (!widget.active || oldWidget.placeholder || reduceMotion(context)) {
+      _pending = false;
+      _fill.value = widget.active ? 1 : 0;
+    } else {
+      _pending = true;
+      _playIfVisible();
+    }
+  }
+
+  void _playIfVisible() {
+    if (_pending && TickerMode.valuesOf(context).enabled) {
+      _pending = false;
+      _fill.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fill.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // Bekleyen dolma varken daire boş görünür; dolma oynayınca dolar
+    return AnimatedBuilder(
+      animation: _fill,
+      builder: (context, _) {
+        final fill = _pending ? 0.0 : _fillCurve.transform(_fill.value);
+        final check = _pending ? 0.0 : _checkCurve.transform(_fill.value);
+        return Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            // Saydamdan değil, aynı rengin saydamından başlar (ara tonlar grileşmesin)
+            color: Color.lerp(colorScheme.primary.withValues(alpha: 0), colorScheme.primary, fill),
+            border: Border.all(
+              color: Color.lerp(widget.isToday ? colorScheme.primary : colorScheme.outlineVariant, colorScheme.primary, fill)!,
+              width: 1.5,
+            ),
+          ),
+          child: check > 0
+              ? Opacity(
+                  opacity: check.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: 0.6 + 0.4 * check,
+                    child: Icon(Icons.check, size: 16, color: colorScheme.onPrimary),
+                  ),
+                )
+              : null,
+        );
+      },
     );
   }
 }
