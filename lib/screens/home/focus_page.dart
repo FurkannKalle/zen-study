@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_colors.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../core/tab_back_handler.dart';
 import '../../providers/question_provider.dart';
@@ -73,7 +74,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
         _breatheController.stop(); // Pil tasarrufu: Arka planda animasyon dondur
       }
     } else if (state == AppLifecycleState.resumed) {
-      if (_isBreathing && !_breatheController.isAnimating) {
+      if (_isBreathing && !_breatheController.isAnimating && !reduceMotion(context)) {
         _breatheController.repeat(reverse: true); // Geri gelindiğinde devam et
       }
     }
@@ -85,8 +86,13 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
     setState(() {
       _isBreathing = true;
     });
-    
-    _breatheController.repeat(reverse: true);
+
+    // Animasyonlar kapalıysa daire durur (yarı açık), yazı ve süre aynı kalır
+    if (reduceMotion(context)) {
+      _breatheController.value = 0.5;
+    } else {
+      _breatheController.repeat(reverse: true);
+    }
 
     _breathTimer?.cancel();
     _breathTimer = Timer(const Duration(seconds: 5), () => _finishBreathing(focusService));
@@ -437,6 +443,11 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                         ? (screen.height * 0.4).clamp(120.0, 170.0)
                         : (screen.height * 0.28).clamp(170.0, 240.0);
                     final plantScale = ringSize / 240.0;
+                    // İkon en büyük boyunda bir kez çizilir, ölçekle küçültülür: ikon boyutunu canlandırmak
+                    // onu her karede yeniden çizdiriyordu. Boy tam piksele yuvarlanır, böylece bitki seans
+                    // boyunca her saniye değil birkaç saniyede bir büyür (yoksa ekran hiç durmadan çizilirdi).
+                    final plantMax = 180.0 * plantScale;
+                    final plantSize = ((showCoffee ? 120.0 : _getTreeSize(focusService)) * plantScale).roundToDouble();
                     return Column(
                       children: [
                         SizedBox(
@@ -445,27 +456,32 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              // Kalan süreyi bir bakışta gösteren ilerleme halkası (saniyeler arası yumuşak akar)
-                              TweenAnimationBuilder<double>(
-                                tween: Tween(end: focusService.progress),
-                                duration: const Duration(seconds: 1),
-                                builder: (context, value, _) => SizedBox.expand(
-                                  child: CircularProgressIndicator(
-                                    value: value,
-                                    strokeWidth: 6,
-                                    strokeCap: StrokeCap.round,
-                                    color: focusService.isFailed ? Theme.of(context).colorScheme.outline : primaryColor,
-                                    backgroundColor: primaryColor.withValues(alpha: 0.12),
+                              // Kalan süreyi bir bakışta gösteren ilerleme halkası. Geçiş kısa: her saniye yeni bir
+                              // 1 sn'lik geçiş, ekran açık tutulan seans boyunca kesintisiz çizim yapıyordu.
+                              RepaintBoundary(
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween(end: focusService.progress),
+                                  duration: motion(context, const Duration(milliseconds: 300)),
+                                  curve: Curves.easeOut,
+                                  builder: (context, value, _) => SizedBox.expand(
+                                    child: CircularProgressIndicator(
+                                      value: value,
+                                      strokeWidth: 6,
+                                      strokeCap: StrokeCap.round,
+                                      color: focusService.isFailed ? Theme.of(context).colorScheme.outline : primaryColor,
+                                      backgroundColor: primaryColor.withValues(alpha: 0.12),
+                                    ),
                                   ),
                                 ),
                               ),
                               TweenAnimationBuilder<double>(
-                                tween: Tween(end: (showCoffee ? 120.0 : _getTreeSize(focusService)) * plantScale),
-                                duration: const Duration(milliseconds: 900),
+                                tween: Tween(end: plantSize),
+                                duration: motion(context, const Duration(milliseconds: 900)),
                                 curve: Curves.easeInOut,
-                                builder: (context, size, _) => Icon(
+                                builder: (context, size, child) => Transform.scale(scale: size / plantMax, child: child),
+                                child: Icon(
                                   showCoffee ? Icons.coffee : focusService.plantIcon,
-                                  size: size,
+                                  size: plantMax,
                                   color: showCoffee ? primaryColor : _getTreeColor(focusService, context),
                                 ),
                               ),

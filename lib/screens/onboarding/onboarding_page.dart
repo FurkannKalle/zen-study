@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'exam_selection_page.dart';
@@ -52,10 +53,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   void _nextPage() {
     if (_currentPage < _onboardingData.length - 1) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeIn,
-      );
+      // Animasyonlar kapalıysa doğrudan geç (kaydırma animasyonu sıfır süre kabul etmiyor)
+      if (reduceMotion(context)) {
+        _pageController.jumpToPage(_currentPage + 1);
+      } else {
+        _pageController.nextPage(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeIn,
+        );
+      }
     } else {
       _completeOnboarding();
     }

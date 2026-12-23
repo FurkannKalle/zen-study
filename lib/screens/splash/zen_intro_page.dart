@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
@@ -77,7 +78,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // "Animasyonları azalt" açıksa nefes oynatılmaz
-      if (MediaQuery.of(context).disableAnimations) {
+      if (reduceMotion(context)) {
         _afterBreath();
       } else {
         _breath.forward().whenComplete(_afterBreath);
@@ -123,7 +124,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
     _leaving = true;
     final navigator = Navigator.of(context);
     navigator.pushReplacement(PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 400),
+      transitionDuration: motion(context, const Duration(milliseconds: 400)),
       pageBuilder: (context, animation, secondaryAnimation) => widget.next,
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(opacity: animation, child: child),
@@ -151,7 +152,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
       behavior: HitTestBehavior.opaque,
       onTap: _onTap,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 450),
+        duration: motion(context, const Duration(milliseconds: 450)),
         child: _showWelcome
             ? _buildWelcome(context)
             : Scaffold(
@@ -197,7 +198,7 @@ class _ZenIntroPageState extends State<ZenIntroPage> with SingleTickerProviderSt
           if (daysLeft != null)
             TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: (1 - daysLeft / 365).clamp(0.02, 1.0)),
-              duration: const Duration(milliseconds: 1000),
+              duration: motion(context, const Duration(milliseconds: 1000)),
               curve: Curves.easeOutCubic,
               builder: (context, value, _) => SizedBox.expand(
                 child: CircularProgressIndicator(

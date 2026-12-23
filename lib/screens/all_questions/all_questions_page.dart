@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/question_provider.dart';
 import '../../models/question_model.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../core/tab_back_handler.dart';
 import '../../core/turkish_text.dart';
@@ -406,7 +407,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
         }
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: motion(context, const Duration(milliseconds: 150)),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
@@ -467,7 +468,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
                       IgnorePointer(
                         child: AnimatedOpacity(
                           opacity: isSelected ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 150),
+                          duration: motion(context, const Duration(milliseconds: 150)),
                           child: Container(
                             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                             child: Align(
@@ -476,7 +477,7 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
                                 padding: const EdgeInsets.all(8.0),
                                 child: AnimatedScale(
                                   scale: isSelected ? 1.0 : 0.6,
-                                  duration: const Duration(milliseconds: 150),
+                                  duration: motion(context, const Duration(milliseconds: 150)),
                                   curve: Curves.easeOutBack,
                                   child: Icon(Icons.check_circle, color: colorScheme.onPrimary, size: 28),
                                 ),

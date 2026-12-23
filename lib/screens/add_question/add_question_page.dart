@@ -6,6 +6,7 @@ import 'image_edit_page.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../core/constants.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../core/turkish_text.dart';
 import '../../services/compress_service.dart';
@@ -187,7 +188,7 @@ class _AddQuestionPageState extends State<AddQuestionPage> {
     if (_selectedImage == null || _selectedSubject == null || _topic.trim().isEmpty) {
       setState(() => _showErrors = true);
       // Üç zorunlu alan da sayfanın başında; kullanıcı aşağıdaysa hatayı görsün
-      Scrollable.ensureVisible(_photoKey.currentContext!, duration: const Duration(milliseconds: 250));
+      Scrollable.ensureVisible(_photoKey.currentContext!, duration: motion(context, const Duration(milliseconds: 250)));
       return;
     }
 

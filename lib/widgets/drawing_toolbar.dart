@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/motion.dart';
 import 'drawing_canvas.dart';
 
 class PenColor {
@@ -259,7 +260,7 @@ class _ColorDot extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: motion(context, const Duration(milliseconds: 150)),
             width: 26,
             height: 26,
             decoration: BoxDecoration(
@@ -296,7 +297,7 @@ class _LabeledButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
+                duration: motion(context, const Duration(milliseconds: 150)),
                 width: 48,
                 height: 34,
                 alignment: Alignment.center,

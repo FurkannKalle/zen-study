@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
@@ -436,7 +437,7 @@ class _ExamBuilderPageState extends State<ExamBuilderPage> {
           setState(() => _perPage = n);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: motion(context, const Duration(milliseconds: 150)),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: selected ? colorScheme.primary.withValues(alpha: 0.10) : Colors.transparent,
