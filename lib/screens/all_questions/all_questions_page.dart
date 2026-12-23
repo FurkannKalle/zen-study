@@ -68,8 +68,8 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
 
   /// Ekranda görünen sorular: ders/etiket filtresi, Aktif/Arşiv ve arama. "Tümünü seç" ve
   /// "Tekrar et" de bu listeyi kullanır.
-  List<Question> _visible(QuestionProvider provider, {bool? archived}) =>
-      searchQuestions(libraryView(provider.filteredQuestions, archived: archived ?? _showArchived), _search.text);
+  List<Question> _visible(QuestionProvider provider) =>
+      searchQuestions(libraryView(provider.filteredQuestions, archived: _showArchived), _search.text);
 
   // Geri tuşu önce seçimi, sonra aramayı kapatır
   @override
@@ -233,10 +233,11 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
                 // Etiketler: dersten ayırt edilsin diye etiket simgesiyle
                 if (categories.length > 1)
                   _buildFilterRow(categories, provider.selectedCategory, provider.setCategoryFilter, icon: Icons.label_outline),
+                if (!_isSelectionMode && !_showArchived && questions.isNotEmpty) _buildReviewButton(questions),
                 const SizedBox(height: 8),
             ];
-            // Alttaki "Tekrar et" / "Deneme oluştur" düğmesi son satırın üstüne binmesin
-            const gridPadding = EdgeInsets.only(left: 16, right: 16, bottom: 96);
+            // Seçimdeki "Deneme oluştur" düğmesi son satırın üstüne binmesin
+            final gridPadding = EdgeInsets.only(left: 16, right: 16, bottom: _isSelectionMode ? 96 : 24);
             // Sütun sayısı genişliğe göre: telefonda 2, tablette 3–6 (kart boyu her ekranda benzer kalır)
             const gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 240,
@@ -304,30 +305,31 @@ class _AllQuestionsPageState extends State<AllQuestionsPage> implements TabBackH
               icon: Icon(widget.pickMode ? Icons.check : Icons.description_outlined),
               label: Text(widget.pickMode ? 'Seç (${_selectedQuestions.length})' : 'Deneme oluştur (${_selectedQuestions.length})'),
             )
-          : _isSelectionMode
-              ? null
-              : _buildReviewFab(context, context.watch<QuestionProvider>()),
+          : null,
     );
   }
 
   /// Ekranda görünen (seçili ders/etiket, Aktif) soruları sırası gelmeden tekrar et; ör. sınavdan
   /// önce bir dersin hepsini gözden geçirmek için. İşaretlemeler normal tekrar gibi kaydedilir.
-  Widget? _buildReviewFab(BuildContext context, QuestionProvider provider) {
-    // Arşivdekiler zaten biliniyor; tekrara almak için önce arşivden çıkarılır
-    if (_showArchived) return null;
-    final visible = _visible(provider, archived: false);
-    if (visible.isEmpty) return null;
-    return FloatingActionButton.extended(
-      heroTag: null,
-      onPressed: () {
-        HapticFeedback.lightImpact();
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => ReviewPage(questions: visible)),
-        );
-      },
-      icon: const Icon(Icons.replay),
-      label: Text('Tekrar et (${visible.length})'),
+  /// Arşivdekiler zaten biliniyor; tekrara almak için önce arşivden çıkarılır (düğme Arşiv'de yok).
+  /// Izgaranın üstünde kendi satırında: yüzen düğme dururken son görünen kartın tarihini örtüyordu.
+  Widget _buildReviewButton(List<Question> visible) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: OutlinedButton.icon(
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => ReviewPage(questions: visible)),
+            );
+          },
+          icon: const Icon(Icons.replay),
+          label: Text('Tekrar et (${visible.length})'),
+        ),
+      ),
     );
   }
 

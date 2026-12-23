@@ -230,6 +230,24 @@ void main() {
     }
   });
 
+  testWidgets('Kütüphane\'de "Tekrar et" yüzmez, hiçbir kartın üstüne binmez', (tester) async {
+    for (final size in const [Size(360, 640), Size(390, 844), tablet10, phoneLandscape]) {
+      await pumpApp(tester, size, MainLayout(key: ValueKey(size), initialIndex: MainLayout.libraryTab));
+      await tester.pumpAndSettle();
+      expect(find.byType(FloatingActionButton), findsNothing, reason: sizeName(size));
+
+      final review = tester.getRect(find.ancestor(
+        of: find.textContaining('Tekrar et ('),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ));
+      final cards = find.ancestor(of: find.byTooltip('Soru seçenekleri'), matching: find.byType(AnimatedContainer));
+      expect(cards, findsWidgets, reason: sizeName(size));
+      for (var i = 0; i < cards.evaluate().length; i++) {
+        expect(review.overlaps(tester.getRect(cards.at(i))), isFalse, reason: '${sizeName(size)} kart $i');
+      }
+    }
+  });
+
   group('geri tuşu ve sekmeler', () {
     testWidgets('sekme ilk açıldığında kurulur', (tester) async {
       await pumpApp(tester, const Size(390, 844), const MainLayout());
