@@ -10,11 +10,13 @@ import '../../models/question_model.dart';
 import '../../providers/question_provider.dart';
 import '../../providers/streak_provider.dart';
 import '../../core/app_colors.dart';
+import '../../core/motion.dart';
 import '../../core/responsive.dart';
 import '../../services/review_service.dart';
 import '../../widgets/answer_editor.dart';
 import '../../widgets/brand_mark.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/fade_slide_in.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../../widgets/scratchpad_overlay.dart';
 import '../../widgets/streak_pill.dart';
@@ -170,7 +172,10 @@ class _ReviewPageState extends State<ReviewPage> {
     }
     if (!_revealed.contains(question.id)) {
       return TextButton.icon(
-        onPressed: () => setState(() => _revealed.add(question.id)),
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          setState(() => _revealed.add(question.id));
+        },
         icon: const Icon(Icons.visibility_outlined, size: 18),
         label: const Text('Cevabı göster'),
       );
@@ -404,28 +409,40 @@ class _ReviewPageState extends State<ReviewPage> {
         body: Stack(
           children: [
             SafeArea(
-              child: _deck.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.check_circle_outline,
-                      title: 'Tekrar edilecek soru yok',
-                      body: 'Zamanı gelen sorular Bugün sekmesinde görünür.',
-                    )
-                  : _finished
-                      ? _buildSummary()
-                      : Column(
-                          children: [
-                            LinearProgressIndicator(
-                              value: _currentIndex / _deck.length,
-                              minHeight: 3,
-                              backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
-                            ),
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) => _buildDeckArea(constraints, displayCount),
+              // Deste bitince özet solarak gelir (geri alınınca deste aynı yoldan döner)
+              child: AnimatedSwitcher(
+                duration: motion(context, const Duration(milliseconds: 300)),
+                child: _deck.isEmpty
+                    ? const EmptyState(
+                        key: ValueKey('empty'),
+                        icon: Icons.check_circle_outline,
+                        title: 'Tekrar edilecek soru yok',
+                        body: 'Zamanı gelen sorular Bugün sekmesinde görünür.',
+                      )
+                    : _finished
+                        ? KeyedSubtree(key: const ValueKey('summary'), child: _buildSummary())
+                        : Column(
+                            key: const ValueKey('deck'),
+                            children: [
+                              // Kart işaretlenince çubuk atlamak yerine akar
+                              TweenAnimationBuilder<double>(
+                                tween: Tween(end: _currentIndex / _deck.length),
+                                duration: motion(context, const Duration(milliseconds: 250)),
+                                curve: Curves.easeOut,
+                                builder: (context, value, _) => LinearProgressIndicator(
+                                  value: value,
+                                  minHeight: 3,
+                                  backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) => _buildDeckArea(constraints, displayCount),
+                                ),
+                              ),
+                            ],
+                          ),
+              ),
             ),
             ScratchpadOverlay(
               isVisible: isScratchpadActive,
@@ -650,14 +667,13 @@ class _ReviewPageState extends State<ReviewPage> {
     final colors = AppColors.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+    // Bölümler sırayla, hafifçe yükselerek belirir (toplam ~0,7 sn); boşluk her bölümün içinde
+    final sections = <Widget>[
+      const BrandMark(size: 88),
+      Padding(
+        padding: const EdgeInsets.only(top: 20),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            const BrandMark(size: 88),
-            const SizedBox(height: 20),
             Text(
               'Oturum tamamlandı',
               textAlign: TextAlign.center,
@@ -675,35 +691,53 @@ class _ReviewPageState extends State<ReviewPage> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: colorScheme.primary),
               ),
             ],
-            if (total > 0) ...[
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildSummaryCount('Zor', counts[0], colors.hard),
-                  _buildSummaryCount('Orta', counts[1], colors.medium),
-                  _buildSummaryCount('Kolay', counts[2], colors.easy),
-                ],
-              ),
+          ],
+        ),
+      ),
+      if (total > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _buildSummaryCount('Zor', counts[0], colors.hard),
+              _buildSummaryCount('Orta', counts[1], colors.medium),
+              _buildSummaryCount('Kolay', counts[2], colors.easy),
             ],
-            if (counts[0] > 0) ...[
-              const SizedBox(height: 20),
-              Text(
-                'Zor işaretlediğin ${counts[0]} soru yarın tekrar karşına çıkacak.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
-              ),
-            ],
-            if (streak.currentStreak > 0) ...[
-              const SizedBox(height: 20),
-              StreakPill(switch ((streak.increasedToday, streak.currentStreak)) {
-                (true, 1) => 'Serin bugün başladı',
-                (true, final days) => 'Serin $days güne ulaştı',
-                (false, final days) => 'Serin $days gün',
-              }),
-            ],
-            const SizedBox(height: 32),
-            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Bitir')),
+          ),
+        ),
+      if (counts[0] > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: Text(
+            'Zor işaretlediğin ${counts[0]} soru yarın tekrar karşına çıkacak.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+          ),
+        ),
+      if (streak.currentStreak > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: StreakPill(switch ((streak.increasedToday, streak.currentStreak)) {
+            (true, 1) => 'Serin bugün başladı',
+            (true, final days) => 'Serin $days güne ulaştı',
+            (false, final days) => 'Serin $days gün',
+          }),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(top: 32),
+        child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Bitir')),
+      ),
+    ];
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, section) in sections.indexed)
+              FadeSlideIn(delay: Duration(milliseconds: 70 * i), child: section),
           ],
         ),
       ),
@@ -716,13 +750,19 @@ class _ReviewPageState extends State<ReviewPage> {
         CircleAvatar(
           radius: 28,
           backgroundColor: color.withValues(alpha: 0.15),
-          child: Text(
-            '$count',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          // Sayı sıfırdan sayarak gelir
+          child: TweenAnimationBuilder<int>(
+            tween: IntTween(begin: 0, end: count),
+            duration: motion(context, const Duration(milliseconds: 700)),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) => Text(
+              '$value',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ),
@@ -844,7 +884,7 @@ class _ReviewPageState extends State<ReviewPage> {
             left: 16,
             right: 16,
             bottom: 12,
-            child: _buildRevealedAnswer(question),
+            child: FadeSlideIn(duration: const Duration(milliseconds: 220), offset: 8, child: _buildRevealedAnswer(question)),
           ),
       ],
     );

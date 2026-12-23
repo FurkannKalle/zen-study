@@ -62,7 +62,7 @@ void main() {
     await StatsService.instance.reload();
   });
 
-  Future<void> pumpReview(WidgetTester tester, List<Question> deck) async {
+  Future<void> pumpReview(WidgetTester tester, List<Question> deck, {bool reduceMotion = false}) async {
     questions = QuestionProvider()..setQuestionsForTest(all: List.of(deck), due: List.of(deck), loaded: true);
     streak = StreakProvider();
     await tester.runAsync(() => streak.refresh(null));
@@ -74,7 +74,14 @@ void main() {
         ChangeNotifierProvider.value(value: questions),
         ChangeNotifierProvider.value(value: streak),
       ],
-      child: MaterialApp(home: ReviewPage(questions: deck)),
+      child: MaterialApp(
+        // Sistemde "Animasyonları kaldır" açık gibi
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
+        home: ReviewPage(questions: deck),
+      ),
     ));
     await tester.pump();
   }
@@ -208,5 +215,45 @@ void main() {
     await tester.tap(scratchpad);
     await tester.pump();
     expect(hasDrawing(), isFalse);
+  });
+
+  group('özetin girişi', () {
+    final summaryTitle = find.text('Oturum tamamlandı');
+    Finder count(String value) => find.descendant(of: find.byType(CircleAvatar), matching: find.text(value));
+
+    /// Son kart gidince özetin göründüğü ilk kare; görünürlüğü (en saydam ata) ve Zor sayısı
+    Future<(double, bool)> firstSummaryFrame(WidgetTester tester) async {
+      await tester.tap(easy);
+      for (var i = 0; i < 60 && summaryTitle.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final opacities = [
+        for (final o in tester.widgetList<Opacity>(find.ancestor(of: summaryTitle, matching: find.byType(Opacity)))) o.opacity,
+        for (final f in tester.widgetList<FadeTransition>(find.ancestor(of: summaryTitle, matching: find.byType(FadeTransition))))
+          f.opacity.value,
+      ];
+      final visible = opacities.fold(1.0, (a, b) => a < b ? a : b);
+      final hardCounted = count('1').evaluate().length == 2; // Zor 1, Kolay 1
+      await settle(tester);
+      return (visible, hardCounted);
+    }
+
+    testWidgets('sırayla belirir, sayılar sıfırdan son değerine sayar', (tester) async {
+      await pumpReview(tester, [question(1), question(2)]);
+      await tapAndSettle(tester, hard);
+      final (visible, counted) = await firstSummaryFrame(tester);
+      expect(visible, lessThan(1.0)); // ilk karede henüz belirmemiş
+      expect(counted, isFalse);
+      expect(count('1'), findsNWidgets(2)); // animasyon bitince Zor 1, Kolay 1
+      expect(count('0'), findsOneWidget); // Orta 0
+    });
+
+    testWidgets('animasyonlar kapalıyken ilk karede tam görünür', (tester) async {
+      await pumpReview(tester, [question(1), question(2)], reduceMotion: true);
+      await tapAndSettle(tester, hard);
+      final (visible, counted) = await firstSummaryFrame(tester);
+      expect(visible, 1.0);
+      expect(counted, isTrue);
+    });
   });
 }
