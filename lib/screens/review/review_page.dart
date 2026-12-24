@@ -221,6 +221,8 @@ class _ReviewPageState extends State<ReviewPage> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).cardColor,
               foregroundColor: colorScheme.primary,
+              // Fotoğraf daha dar olunca düğme kartın zeminine taşar; kenarı orada da görünsün
+              side: BorderSide(color: colorScheme.outlineVariant),
             ),
             icon: const Icon(Icons.image_outlined, size: 18),
             label: const Text('Çözümü gör'),

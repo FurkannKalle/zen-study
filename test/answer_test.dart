@@ -111,6 +111,14 @@ void main() {
       await tester.pump();
       expect(find.text('Doğru cevap: C'), findsOneWidget);
       expect(find.text('Çözümü gör'), findsOneWidget);
+      // Fotoğraf dar olunca düğme kartın beyaz zeminine taşar; kenarlığı onu orada da belli eder
+      final solutionButton = tester.widget<ElevatedButton>(
+        find.ancestor(of: find.text('Çözümü gör'), matching: find.byWidgetPredicate((w) => w is ElevatedButton)),
+      );
+      expect(
+        solutionButton.style!.side!.resolve(const {})!.color,
+        Theme.of(tester.element(find.text('Çözümü gör'))).colorScheme.outlineVariant,
+      );
       expect(find.byTooltip('Cevabı düzenle'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
