@@ -187,21 +187,28 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
 
   /// Dikeyde tek sütun; yatay ekranda halka ve süre solda, ayarlar ve düğme sağda. Sığarsa ortada
   /// durur, sığmazsa kayar; [actions] (başlat, pes et) kaydırılan alanın dışında, hep görünür.
-  /// Tablette kontroller ekran boyu uzamasın diye sınırlı genişlikte.
+  /// Tablette kontroller ekran boyu uzamasın diye sınırlı genişlikte. [background]: sayfanın zemini,
+  /// kaydırılan alanın alt kenarı aşağıda içerik varken bu renge solar.
   Widget _buildResponsiveBody({
     Widget? breathing,
     required List<Widget> timerPart,
     required List<Widget> controls,
     required List<Widget> actions,
+    required Color background,
   }) {
-    Widget column(List<Widget> children, BoxConstraints area) => SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: area.maxHeight - 32),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: children),
+    // Telefonun dikey ekranında sayfa çoğu zaman sığmaz (sekme çubuğu ve sistem çubukları yer kaplar),
+    // "Ders seç" gibi alttaki öğeler kaydırınca görünür
+    Widget column(List<Widget> children, BoxConstraints area) => _ScrollEdgeFade(
+          color: background,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: area.maxHeight - 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: children),
+                ),
               ),
             ),
           ),
@@ -355,6 +362,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
           body: Stack(
             children: [
               _buildResponsiveBody(
+                background: bgColor,
                 breathing: _isBreathing
                     ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -389,6 +397,9 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                           }
                           return AnimatedSwitcher(
                             duration: motion(context, const Duration(milliseconds: 400)),
+                            // Önce eski yazı söner, sonra yenisi gelir: iki yazı yarı saydam üst üste binmez
+                            switchInCurve: const Interval(0.5, 1, curve: Curves.easeOut),
+                            switchOutCurve: const Interval(0.5, 1, curve: Curves.easeIn),
                             child: Text(
                               cue,
                               key: ValueKey(cue),
@@ -697,6 +708,70 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
           ),
         );
       },
+    );
+  }
+}
+
+/// Kaydırılan alanın altında içerik varken alt kenar zemine doğru solar: kenarda yarım kalan öğe
+/// ("Ders seç") kesik değil, aşağıda devamı var gibi okunur; sona kaydırınca solma kalkar.
+/// İçeriğin üstünde ayrı çizilir: her saniye değişen sayaç yeniden çizilirken bu katman çizilmez
+/// (ShaderMask gibi tüm alanı katmana alan bir çözüm, seans boyunca her karede iş çıkarırdı).
+class _ScrollEdgeFade extends StatefulWidget {
+  final Color color;
+  final Widget child;
+
+  const _ScrollEdgeFade({required this.color, required this.child});
+
+  @override
+  State<_ScrollEdgeFade> createState() => _ScrollEdgeFadeState();
+}
+
+class _ScrollEdgeFadeState extends State<_ScrollEdgeFade> {
+  bool _moreBelow = false;
+
+  // İlk yerleşimde ve içerik boyu değişince (ScrollMetricsNotification) ve kaydırırken çağrılır.
+  // Yalnızca bu alanın kendi kaydırması sayılır (depth 0); içerideki yana kayan ses çipleri sayılmaz.
+  bool _update(ScrollMetrics metrics, int depth) {
+    if (depth != 0) return false;
+    final moreBelow = metrics.extentAfter > 1;
+    if (moreBelow != _moreBelow) setState(() => _moreBelow = moreBelow);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) => _update(notification.metrics, notification.depth),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) => _update(notification.metrics, notification.depth),
+        child: Stack(
+          fit: StackFit.passthrough, // kaydırılan alan eskisi gibi tüm yeri kaplar
+          children: [
+            widget.child,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 32,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _moreBelow ? 1 : 0,
+                  duration: motion(context, const Duration(milliseconds: 200)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [widget.color.withValues(alpha: 0), widget.color],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
